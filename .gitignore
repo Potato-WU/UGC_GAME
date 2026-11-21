@@ -1,0 +1,7 @@
+*.log
+*.webp.png
+.preview-profile/
+.test-*
+assets_src/
+BRIEF*.md
+node_modules/
