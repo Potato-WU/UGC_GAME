@@ -28,7 +28,7 @@ export function cost(b, l) { // 升到 l 级的成本与工期；渠帅府 1 级
   return { money: b.money * g(l), grain: b.grain * 1.1 ** (l - 1), min: b.min * 1.25 ** (l - 1) };
 }
 
-if (process.argv.includes("--print")) {
+if (typeof process !== "undefined" && process.argv?.includes("--print")) {
   const rows = ['| 建筑 | 级 | 钱帛 | 粮草 | 木石 | 工期 | 效果（★ 为里程碑） | 解锁 |', '| --- | --- | --- | --- | --- | --- | --- | --- |'];
   for (const b of BUILDINGS) for (let l = 1; l <= 10; l++) {
     const c = cost(b, l), cell = v => r10(v).toLocaleString('en-US');

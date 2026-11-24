@@ -1,18 +1,22 @@
 // 《乱世问鼎》第一幕数值模拟：太平道玩家，大事件期（节点①–⑦），按旬推进。
 // 数字全部取自策划案第五、十二、十八节；文档没写的假设在 ASSUME 里标出。
-// 用法：node sim_act1.mjs [种子数，默认 200]
-const RUNS = Number(process.argv[2] || 200);
-const FIX = process.argv[3] === 'fix'; // 加上建议的校准改动
-const V2 = process.argv.includes('v2'); // 建筑 30 级制（第一幕 1–10）+ 木石
+// 用法：node sim_act1.mjs [局数，默认 200] [fix] [v2] [v3]；当前口径是 node sim_act1.mjs 200 fix v2 v3
+// 被 import 时：先设 globalThis.SIM_ARGS = ['200','fix','v2','v3'] 再 import，等同命令行参数
+const ARGS = globalThis.SIM_ARGS ?? (typeof process !== 'undefined' ? process.argv.slice(2) : []);
+const RUNS = Number(ARGS[0] || 200);
+const FIX = ARGS[1] === 'fix'; // 加上建议的校准改动
+const V2 = ARGS.includes('v2'); // 建筑 30 级制（第一幕 1–10）+ 木石
 const GE = V2 ? 1.2 : 1.5;               // 每级效果倍率
 const FU_MAX = [3, 4, 5, 6, 7, 9, 10];
-const V3 = process.argv.includes('v3'); // 讨伐军按节点固定战力，打退后压力重置到 40
+const V3 = ARGS.includes('v3'); // 讨伐军按节点固定战力，打退后压力重置到 40
 const FIXED_ENEMY = [400, 600, 900, 1000, 1000, 1300, 1500];   // V2：各节点渠帅府最高等级
 
 const ASSUME = {
   xunHours: 5,                 // 1 旬 ≈ 5 小时（政令点恢复规则）
   // 节点在大事件期里的旬区间（7 天 ≈ 33.6 旬，按第三节的现实日分布）
-  nodes: [[0, 2.4], [2.4, 7.2], [7.2, 12], [12, 16.8], [16.8, 21.6], [21.6, 28.8], [28.8, 33.6]],
+  nodes: ARGS.includes('v3')
+    ? [[0, 3], [3, 8], [8, 13], [13, 18], [18, 23], [23, 30], [30, 34]]
+    : [[0, 2.4], [2.4, 7.2], [7.2, 12], [12, 16.8], [16.8, 21.6], [21.6, 28.8], [28.8, 33.6]],
   pressureCoef: [0.5, 1, 1.5, 2, 2, 2.5, 2.5],
   campaignBase: [0, 0, 300, 0, 800, 1200, 2000], // 第十八节：官军讨伐节点基数
   enemyTrain: [1.0, 1.0, 1.08, 1.16, 1.16, 1.24, 1.24],
@@ -56,12 +60,21 @@ function profile(p) {
 }
 
 const TARGETS = { // 第十八节：各节点结束时（普通玩家）
-  信众: process.argv.includes('v2') ? [[800, 1200], [2000, 3000], [1800, 3500], [1000, 3000], [500, 2500], [1500, 4000], [1000, 4000]] : [[800, 1200], [2000, 3000], [3000, 4500], [3500, 5500], [3500, 6000], [4000, 7500], [4000, 9000]],
+  信众: ARGS.includes('v2') ? [[800, 1200], [2000, 3000], [1800, 3500], [1000, 3000], [500, 2500], [1500, 4000], [1000, 4000]] : [[800, 1200], [2000, 3000], [3000, 4500], [3500, 5500], [3500, 6000], [4000, 7500], [4000, 9000]],
   兵员: [[300, 400], [600, 1000], [1200, 2000], [800, 2000], [1000, 2200], [1200, 2800], [1000, 3000]],
   压力: [[5, 15], [20, 35], [40, 60], [50, 70], [60, 85], [70, 90], [80, 100]],
-  府级: process.argv.includes('v2') ? [[3, 3], [4, 4], [4, 5], [5, 6], [6, 7], [7, 9], [8, 10]] : [[2, 2], [3, 3], [3, 4], [4, 4], [4, 4], [4, 5], [5, 5]],
+  府级: ARGS.includes('v2') ? [[3, 3], [4, 4], [4, 5], [5, 6], [6, 7], [7, 9], [8, 10]] : [[2, 2], [3, 3], [3, 4], [4, 4], [4, 4], [4, 5], [5, 5]],
   战力: [[150, 250], [400, 700], [800, 1400], [1200, 2000], [1000, 2200], [1400, 3000], [1500, 3500]],
 };
+
+// v3 口径的统一目标（策划案第二十二节「统一目标表」，规则 R-22-20）——普通玩家
+if (V3) Object.assign(TARGETS, {
+  信众: [[600, 1200], [1800, 3000], [1400, 3000], [1000, 2500], [800, 2000], [2000, 3500], [1500, 3000]],
+  兵员: [[300, 500], [700, 1100], [1000, 1800], [900, 1600], [900, 1600], [1300, 2200], [1300, 2300]],
+  压力: [[5, 15], [20, 40], [50, 80], [50, 80], [40, 80], [50, 85], [60, 90]],
+  府级: [[2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 9], [8, 10]],
+  战力: [[300, 500], [700, 1100], [900, 1500], [800, 1400], [700, 1300], [1500, 2500], [1500, 2500]],
+});
 
 function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32); }
 
@@ -103,7 +116,7 @@ function simulate(type, seed) {
   }
   const nodeEnd = [];
   let node = 0, nextCampaign = false, cooldown = 0;
-  for (let x = 0; x < 33.6; x += 1) {
+  for (let x = 0; x < (V3 ? 34 : 33.6); x += 1) {
     while (node < 6 && x >= ASSUME.nodes[node][1]) { nodeEnd.push(snap(node)); node++; }
     curNode = node;
     S.pts = Math.min(12, S.pts + ptsPerXun);
@@ -119,7 +132,7 @@ function simulate(type, seed) {
     const ration = 40 * S.信众 / 100 + 60 * S.兵 / 100;
     if (FIX && CAL.refugeeNodes.includes(node) && S.粮 >= ration * 3) S.信众 += CAL.refugeeBase + CAL.refugeePerKitchen * S.b.粥棚;
     if (S.b.粥棚) { S.粮 -= 150 * S.b.粥棚; S.道心 += 3; }
-    if (S.b.校场) { const t = Math.min(80 * GE ** (S.b.校场 - 1), S.信众 * 0.3); S.信众 -= t; S.兵 += t; }
+    if (S.b.校场) { let t = Math.min(80 * GE ** (S.b.校场 - 1), S.信众 * 0.3); if (V3) t = Math.max(0, Math.min(t, (S.信众 + S.兵) / 2 - S.兵)); S.信众 -= t; S.兵 += t; }
     S.道心 += (50 - S.道心 > 0 ? 2 : -2) - S.b.流民棚;
     if (S.粮 < 0) { S.粮 = 0; S.道心 -= 10; S.信众 *= 0.95; S.兵 *= 0.97; }
     if (S.道心 < 30) S.信众 *= 0.97;
@@ -154,7 +167,9 @@ function simulate(type, seed) {
       const enemy = V3 ? FIXED_ENEMY[node] * (0.85 + 0.3 * r()) : FIX ? power(node) * (lo + (hi - lo) * r()) + ASSUME.campaignBase[node] * CAL.enemyBasePower
                         : enemyMen * 0.65 * ASSUME.enemyTrain[node] * 1.15 * 1.08 * 1.3;
       cooldown = FIX ? CAL.campaignCooldown : 0;
-      const terrain = Math.min(1.5, 1 + (300 * S.b.城门 + 150 * S.b.箭楼) / Math.max(1, S.兵)) * (S.b.箭楼 ? 1.1 : 1);
+      const wall = (S.b.城门 ? 300 * 1.2 ** (S.b.城门 - 1) : 0) + (S.b.箭楼 ? 150 * 1.2 ** (S.b.箭楼 - 1) : 0);
+      const terrain = V3 ? (1 + 0.5 * wall / (wall + 1000)) * (S.b.箭楼 ? 1 + 0.10 + 0.02 * (S.b.箭楼 - 1) : 1)
+                         : Math.min(1.5, 1 + (300 * S.b.城门 + 150 * S.b.箭楼) / Math.max(1, S.兵)) * (S.b.箭楼 ? 1.1 : 1);
       const ratio = power(node) * terrain / Math.max(1, enemy);
       const win = ratio >= 1.1 || (ratio > 0.9 && r() < 0.5);
       if (win) { S.兵 -= Math.min(S.兵 * 0.5, enemyMen * 0.25 / ratio); S.压力 = V3 ? Math.min(S.压力, 40) : S.压力 - 30; S.道心 += 8; S.胜++; if (S.胜 >= 3) S.老练 = S.胜 >= 8 ? 1.3 : 1.15; }
@@ -171,8 +186,10 @@ function simulate(type, seed) {
 }
 
 const pct = (a, p) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor((s.length - 1) * p)]; };
+export { simulate, PLAYERS, TARGETS, ASSUME, CAL };
+const MAIN = typeof process !== 'undefined' && /sim_act1\.mjs$/.test(process.argv[1] || '');
 const out = [];
-for (const type of Object.keys(PLAYERS)) {
+if (MAIN) for (const type of Object.keys(PLAYERS)) {
   const runs = Array.from({ length: RUNS }, (_, i) => simulate(type, i + 1));
   out.push(`\n## ${FIX ? '校准后' : '现稿'}${V2 ? '（30 级制）' : ''} · ${type}（每天上线 ${PLAYERS[type].loginsPerDay} 次，${RUNS} 局，取中位数）\n`);
   out.push('| 节点 | 信众 | 兵员 | 压力 | 府级 | 战力 | 粮 | 钱 | 道心 |');
@@ -187,5 +204,5 @@ for (const type of Object.keys(PLAYERS)) {
   }
   out.push(`\n例局战报：${runs[0].log.join('；') || '无'}`);
 }
-out.push('\n✓ 落在第十八节目标区间内；↓ 低于；↑ 高于（目标是按普通玩家写的）。');
-console.log(out.join('\n'));
+if (MAIN) out.push('\n✓ 落在第十八节目标区间内；↓ 低于；↑ 高于（目标是按普通玩家写的）。');
+if (MAIN) console.log(out.join('\n'));
