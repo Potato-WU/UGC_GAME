@@ -1,0 +1,120 @@
+// 地块相关弹层：建造面板、建筑卡、施工中、拆旧屋、安抚 / 重修里坊、选人。数字一律来自读模型或报价。
+import { PIXI, sprite, text, rect } from '../px.js'
+import { store } from '../../../src/store.js'
+import { send, quote, config } from '../../../src/api/index.js'
+import { left, fmt } from '../../../src/time.js'
+import { C, nf, n1, btn, sheet, closeLayer, toast, run, tappable, view, paper, scroller, icon, reasonText, hstack } from './kit.js'
+const cfg = () => config()
+const B = k => cfg().buildings.find(b => b.key === k)
+const tal = id => store.get('talent')?.roster.find(t => t.id === id)
+const TIER = b => b.tier ? '一二三四五'[b.tier - 1] + '阶' : '中枢'
+const imgOf = (k, lv = 1) => k === 'fu' ? 'assets/buildings/b_fu_L.webp' : k === 'chapel' ? `assets/buildings/b_chapel${lv >= 3 ? '_3' : ''}.webp` : `assets/buildings/b_${k}${lv >= 5 && ['shanzhai', 'tan', 'campus', 'gate', 'smith', 'granary', 'house', 'market', 'tower', 'hospital'].includes(k) ? '_5' : ''}.webp`
+export const later = name => toast(`「${name}」在下一批迁移到小游戏版`)
+
+export async function openPlot(p) {
+  if (p.state === 'ruin') return demolish(p)
+  if (p.state === 'empty') return buildPanel(p)
+  if (p.state === 'building' || p.state === 'demolishing') return working(p)
+  return buildingCard(p)
+}
+function costRow(q, w) {
+  const P = store.get('player'), items = []
+  for (const k of ['coin', 'grain', 'wood']) if (q.cost?.[k]) { const c = new PIXI.Container(); const i = icon(k, 16); const t = text(nf(q.cost[k]), { size: 13, bold: true, color: (P.res[k] || 0) < q.cost[k] ? C.bad : C.ink }); t.x = 19; c.addChild(i, t); items.push(c) }
+  const tm = new PIXI.Container(); tm.addChild(icon('time', 16)); const tt = text(`${q.min} 分`, { size: 13, color: C.dim }); tt.x = 19; tm.addChild(tt); items.push(tm)
+  return hstack(items, 12)
+}
+async function demolish(p) {
+  const q = (await quote('build.quote', { plotId: p.id })).data
+  const S = sheet('旧屋', { h: 300 }), { VW } = view()
+  const im = sprite('assets/buildings/plot_ruin.webp', { w: 110, ax: 0, ay: 0 }); im.x = 16; S.body.addChild(im)
+  const t = text('县城里的旧屋，拆掉腾出一块空地，还能得木石 150。工期 5 分，政令点 1。', { size: 14, color: 0xf3e3bd, wrap: VW - 150, lh: 22 }); t.x = 136; t.y = 4; S.body.addChild(t)
+  if (q.reason) { const r = text(reasonText(q.reason), { size: 13, color: 0xffb38a, wrap: VW - 32 }); r.x = 16; r.y = 120; S.body.addChild(r) }
+  const b = btn('拆掉', async () => { if (await run(send('build.demolish', { plotId: p.id }), '开始拆屋')) closeLayer() }, { main: true, cost: 1, dis: !q.can, w: 160 }); b.x = VW - 16 - b.bw; b.y = 170; S.body.addChild(b)
+}
+function working(p) {
+  const S = sheet(p.state === 'demolishing' ? '拆屋中' : '施工中 · ' + B(p.key).name, { h: 240 }), { VW } = view()
+  const t = text('', { size: 22, color: 0xfff1d0, bold: true }); t.x = 16; t.y = 10; S.body.addChild(t)
+  const f = () => { if (t.destroyed) return PIXI.Ticker.shared.remove(f); t.text = '还要 ' + fmt(left(p.dueAt)) }; PIXI.Ticker.shared.add(f)
+  if (p.state === 'building') { const b = btn('取消（返还 80%）', async () => { if (await run(send('build.cancel', { plotId: p.id }), '已取消，返还 80%')) closeLayer() }); b.x = VW - 16 - b.bw; b.y = 80; S.body.addChild(b) }
+}
+async function buildPanel(p) {
+  const St = store.get('stronghold'), wl = St.kind === 'chapel' ? cfg().chapelWhitelist : cfg().countyWhitelist
+  const OUTER = ['farm', 'caiyuan'], CATS = ['中枢', '住人', '信仰', '农业', '民生', '生产', '仓储', '军事', '防御', '人才']
+  const list = wl.filter(k => p.size === 1 || p.zone === 'field' || p.zone === 'xfield' ? OUTER.includes(k) : !OUTER.includes(k)).sort((a, b) => CATS.indexOf(B(a).cat) - CATS.indexOf(B(b).cat) || (B(a).tier || 0) - (B(b).tier || 0))
+  const qs = await Promise.all(list.map(k => quote('build.quote', { plotId: p.id, key: k }).then(e => e.data)))
+  const { VW, VH } = view(), pol = text(`令 ${n1(store.get('player').stats.policy)}`, { size: 14, color: 0xfff1d0, bold: true })
+  const S = sheet('建造', { h: Math.round(VH * .72), right: pol })
+  const zn = cfg().layouts?.[St.layout]?.zoneNames?.[p.zone]
+  const hint = text(`${zn ? zn + ' · ' : ''}只列${St.kind === 'chapel' ? '积累期道堂' : '太平道起事'}能建的；建不了的写明原因。`, { size: 12, color: 0xd9c08a, wrap: VW - 32 }); hint.x = 16; S.body.addChild(hint)
+  const sc = scroller(VW - 24, S.bodyH - 40); sc.x = 12; sc.y = 30; S.body.addChild(sc)
+  // 能建的排前面
+  const order = list.map((k, n) => [k, qs[n]]).sort((a, b) => (b[1].can ? 1 : 0) - (a[1].can ? 1 : 0))
+  let y = 0
+  for (const [k, q] of order) {
+    const b = B(k), row = new PIXI.Container(), w = VW - 24, h = 96
+    row.addChild(paper(w, h, { r: 6, line: q.can ? 0x8a6a3a : 0x6a5a4a })); if (!q.can) row.alpha = .62
+    const im = sprite(`assets/buildings/b_${k}.webp`, { w: 80, ax: .5, ay: .5 }); im.x = 48; im.y = h / 2; row.addChild(im)
+    const nm = text(b.name, { size: 16, color: C.ink, bold: true }); nm.x = 96; nm.y = 6; row.addChild(nm)
+    const tg = text(`${TIER(b)} · ${b.cat || ''}`, { size: 11, color: C.dim }); tg.x = 96 + nm.width + 8; tg.y = 10; row.addChild(tg)
+    const ef = text(b.levels[0].effText, { size: 12, color: C.ink, wrap: w - 110, lh: 17 }); ef.x = 96; ef.y = 30; row.addChild(ef)
+    if (q.can) { const cr = costRow(q, w); cr.x = 96; cr.y = h - 24; row.addChild(cr) } else { const r = text(reasonText(q.reason), { size: 12, color: C.bad, wrap: w - 110 }); r.x = 96; r.y = h - 22; row.addChild(r) }
+    row.y = y; y += h + 8; sc.inner.addChild(row)
+    if (q.can) tappable(row, async () => { if (await run(send('build.create', { plotId: p.id, key: k }), '开工')) { closeLayer(); globalThis.__guide?.('build') } })
+  }
+}
+async function buildingCard(p) {
+  const b = B(p.key), q = (await quote('build.quote', { plotId: p.id })).data, t = p.stewardId ? tal(p.stewardId) : null
+  const TI = (cfg().buildingTiers || []).find(x => x.tier === b.tier), reg = [...(cfg().regulation || [])].reverse().find(([lv]) => p.level >= lv)?.[1]
+  const lvNow = b.levels[p.level - 1], lvNext = b.levels[p.level]
+  const { VW, VH } = view(), S = sheet(`${b.name} · ${p.level} 级`, { h: Math.round(VH * .7) })
+  const sc = scroller(VW - 24, S.bodyH - 70); sc.x = 12; S.body.addChild(sc)
+  const add = (n, gap = 10) => { n.y = sc._y || 0; sc.inner.addChild(n); sc._y = n.y + n.height + gap }
+  const head = new PIXI.Container(); const im = sprite(imgOf(p.key, p.level), { w: 150, ax: 0, ay: 0 }); head.addChild(im)
+  const tags = text(`${TI ? TI.name : '中枢'}${reg ? ' · ' + reg : ''}${lvNext?.milestone ? '\n★ 下一级是里程碑' : ''}`, { size: 12, color: 0xf3e3bd, wrap: VW - 200 }); tags.x = 162; tags.y = 6; head.addChild(tags)
+  if (b.links) { const l = text('牵连：' + b.links, { size: 12, color: 0xd9c08a, wrap: VW - 200, lh: 18 }); l.x = 162; l.y = tags.height + 14; head.addChild(l) }
+  add(head)
+  const cmp = new PIXI.Container(), cw = VW - 24, ct = text(`当前：${lvNow.effText}`, { size: 13, color: C.ink, wrap: cw - 20, lh: 20 }), nt = text(lvNext ? `下级：${lvNext.effText}` : '已到第一幕最高等级', { size: 13, color: C.good, wrap: cw - 20, lh: 20 })
+  ct.x = nt.x = 10; ct.y = 8; nt.y = ct.height + 14; cmp.addChild(paper(cw, ct.height + nt.height + 24, { r: 6 }), ct, nt); add(cmp)
+  if (q.cost) { const cr = costRow(q, cw); add(cr) }
+  // 管事
+  if (!b.hub && !['house', 'shelter', 'gate', 'tower', 'hidepit', 'chapel'].includes(p.key)) {
+    const low = t && TI && t.star < TI.star
+    const m = new PIXI.Container(); m.addChild(paper(cw, 56, { r: 6, tone: 'lacquer', line: 0xc9a35a }))
+    const mt = text(t ? `管事：${t.name}  ${'★'.repeat(t.star)}${low ? `\n低于推荐 ${TI.star} 星，加成减半` : '\n点击换人'}` : `缺管事 · 对口特长：${b.steward || '—'}${TI?.star > 1 ? ` · 推荐 ${TI.star} 星以上` : ''}\n点击安排`, { size: 13, color: t ? 0xfff1d0 : 0xffb38a, wrap: cw - 20, lh: 19 }); mt.x = 10; mt.y = 8; m.addChild(mt)
+    tappable(m, () => pickTalent(`${b.name}的管事`, t2 => run(send('talent.assign', { talentId: t2.id, post: 'steward', ref: p.id }), `${t2.name} 任${b.name}管事`).then(() => { closeLayer(); globalThis.__guide?.('steward') })))
+    add(m)
+  }
+  if (q.reason && !q.maxed) add(text(reasonText(q.reason), { size: 13, color: 0xffb38a, wrap: cw }))
+  // 底部按钮
+  const bar = new PIXI.Container(); bar.y = S.bodyH - 58; S.body.addChild(bar)
+  const bs = []
+  if (['fu', 'gate', 'tower'].includes(p.key)) bs.push(btn('守城预案', () => later('守城预案'), { h: 40 }))
+  if (p.key === 'tan' || p.key === 'chapel' || p.key === 'hidepit') bs.push(btn('专属动作', () => globalThis.__openSect?.() ?? later('道坛'), { h: 40 }))
+  if (!b.hub && p.key !== 'farm') bs.push(btn('拆除', async () => { if (await run(send('build.demolish', { plotId: p.id }), '已拆除，返还 50% 木石')) closeLayer() }, { h: 40 }))
+  if (!q.maxed) bs.push(btn('升级', async () => { if (await run(send('build.upgrade', { plotId: p.id }), '开始升级')) closeLayer() }, { main: true, cost: 1, dis: !q.can, h: 40 }))
+  let x = VW - 12; for (const bb of bs.reverse()) { x -= bb.bw; bb.x = x; x -= 8; bar.addChild(bb) }
+}
+export function pickTalent(title, onPick, filter = t => t.post !== 'away') {
+  const list = (store.get('talent')?.roster || []).filter(filter), { VW, VH } = view()
+  const S = sheet(title, { h: Math.round(VH * .6) }), sc = scroller(VW - 24, S.bodyH - 10); sc.x = 12; S.body.addChild(sc)
+  if (!list.length) sc.inner.addChild(text('没有可用的人', { size: 14, color: 0xf3e3bd }))
+  list.forEach((t, n) => {
+    const r = new PIXI.Container(), w = VW - 24; r.addChild(paper(w, 64, { r: 6 }))
+    const face = sprite(t.por ? `assets/ui/por_${t.por}.webp` : 'assets/ui/por_a1.webp', { w: 48, ax: 0, ay: 0 }); face.x = 8; face.y = 8; r.addChild(face)
+    const nm = text(`${t.name}  ${'★'.repeat(t.star)}`, { size: 15, color: C.ink, bold: true }); nm.x = 66; nm.y = 8; r.addChild(nm)
+    const tr = text((t.traits || []).map(x => `${x.key} ${x.now}`).join(' · ') + ` · 忠 ${t.loyalty}`, { size: 12, color: C.dim }); tr.x = 66; tr.y = 34; r.addChild(tr)
+    r.y = n * 72; sc.inner.addChild(r); tappable(r, async () => { closeLayer(); await onPick(t) })
+  })
+}
+export function openWard(w) {
+  const P = store.get('player'), { VW } = view()
+  if (w.state === 'burnt') {
+    const S = sheet(`${w.name} · 被烧`, { h: 300 })
+    const t = text('城破那天郡兵在这里放了火，房子烧成了瓦砾。清掉瓦砾、重新搭屋，里里的人才会回来。\n\n花费：木石 200 · 粮 200 · 政令点 1', { size: 14, color: 0xf3e3bd, wrap: VW - 32, lh: 22 }); t.x = 16; S.body.addChild(t)
+    const b = btn('重修', async () => { if (await run(send('ward.pacify', { wardId: w.id }), `${w.name}重修了`)) closeLayer() }, { main: true, cost: 1, dis: P.stats.policy < 1 || P.res.wood < 200 || P.res.grain < 200, w: 160 }); b.x = VW - 16 - b.bw; b.y = 170; S.body.addChild(b)
+    return
+  }
+  const S = sheet(`${w.name} · 未归附`, { h: 320 })
+  const t = text('起事那天，这个里的人关了里门观望。开仓赈济、派人去说，里门才会打开；归附后里里的人入道，破屋可以拆、空地可以建。\n\n花费：粮 300 · 政令点 1\n得到：信众 +200，里里的地基可用', { size: 14, color: 0xf3e3bd, wrap: VW - 32, lh: 22 }); t.x = 16; S.body.addChild(t)
+  const b = btn('开仓安抚', async () => { if (await run(send('ward.pacify', { wardId: w.id }), `${w.name}归附了`)) closeLayer() }, { main: true, cost: 1, dis: P.stats.policy < 1 || P.res.grain < 300, w: 170 }); b.x = VW - 16 - b.bw; b.y = 190; S.body.addChild(b)
+}

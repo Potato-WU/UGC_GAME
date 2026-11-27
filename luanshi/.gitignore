@@ -1,0 +1,7 @@
+# 本地演示与打包产物不进仓库（仓库代码只走接口契约）
+local/
+minigame/
+demo.html
+_publish.html
+mg.html
+mg/node_modules/
