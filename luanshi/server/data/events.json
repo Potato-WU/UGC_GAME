@@ -1,0 +1,2332 @@
+[
+ {
+  "id": "积1",
+  "phase": "accum",
+  "title": "亭长来查「妖道」",
+  "kind": "small",
+  "when": "积累期，风声 ≥ 40 时必出。",
+  "body": "亭长带着两名亭卒进了乡里，挨家挨户问谁家供着黄神像、谁夜里聚众念经。",
+  "advisor": "亭长俸禄微薄，给他些好处，他未必想多事。",
+  "options": [
+   {
+    "label": "塞钱打发",
+    "text": "钱帛 −150，风声 −15 → 两旬后亭长再来要钱，风声 +5",
+    "effects": [
+     {
+      "k": "coin",
+      "v": -150
+     },
+     {
+      "k": "pressure",
+      "v": -15
+     }
+    ],
+    "delayed": {
+     "text": "两旬后亭长再来要钱，风声 +5",
+     "afterXun": 2,
+     "effects": [
+      {
+       "k": "pressure",
+       "v": 5
+      }
+     ]
+    }
+   },
+   {
+    "label": "连夜藏起经书神像",
+    "text": "道心 −3，风声 −5",
+    "effects": [
+     {
+      "k": "daoXin",
+      "v": -3
+     },
+     {
+      "k": "pressure",
+      "v": -5
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "把亭长扣下",
+    "text": "风声 +25，威望 +10 → 「形迹可疑的弟子」提前一旬出现",
+    "effects": [
+     {
+      "k": "pressure",
+      "v": 25
+     },
+     {
+      "k": "prestige",
+      "v": 10
+     }
+    ],
+    "delayed": {
+     "text": "「形迹可疑的弟子」提前一旬出现",
+     "afterXun": null,
+     "effects": []
+    }
+   }
+  ],
+  "defaultOption": 1
+ },
+ {
+  "id": "积2",
+  "phase": "accum",
+  "title": "乡里大疫",
+  "kind": "small",
+  "when": "积累期随机。",
+  "body": "邻村十几户人家同时发热，巫祝治不好，有人一路抬着病人来道堂求符水。",
+  "history": "灵帝光和年间屡有「大疫」的记载（《后汉书·灵帝纪》），太平道正是在疫病中靠符水治病聚起信众。",
+  "advisor": "这正是传道的时候，只是粮要备够。",
+  "options": [
+   {
+    "label": "施符水救治全村",
+    "text": "粮 −300，信众 +200，道心 +5 → 三旬后其中一批人成为编伍骨干，编伍上限 +50",
+    "effects": [
+     {
+      "k": "grain",
+      "v": -300
+     },
+     {
+      "k": "followers",
+      "v": 200
+     },
+     {
+      "k": "daoXin",
+      "v": 5
+     }
+    ],
+    "delayed": {
+     "text": "三旬后其中一批人成为编伍骨干，编伍上限 +50",
+     "afterXun": 3,
+     "effects": []
+    }
+   },
+   {
+    "label": "只给信众治",
+    "text": "粮 −100，信众 +60",
+    "effects": [
+     {
+      "k": "grain",
+      "v": -100
+     },
+     {
+      "k": "followers",
+      "v": 60
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "闭门不出",
+    "text": "风声 −5，道心 −5",
+    "effects": [
+     {
+      "k": "pressure",
+      "v": -5
+     },
+     {
+      "k": "daoXin",
+      "v": -5
+     }
+    ],
+    "delayed": null
+   }
+  ],
+  "defaultOption": 1
+ },
+ {
+  "id": "积3",
+  "phase": "accum",
+  "title": "大方马元义的使者",
+  "kind": "small",
+  "when": "积累期第 2 天必出（伏笔）。",
+  "body": "一个自称大方马元义部下的人带着信物上门，要你凑一批钱粮，随他运往邺城。",
+  "history": "马元义「先收荆、扬数万人，期会发于邺」（《后汉书·皇甫嵩传》）。",
+  "advisor": "上面要的东西，给少了怕被记下。",
+  "options": [
+   {
+    "label": "全给",
+    "text": "钱帛 −300、粮 −400，威望 +30 → 起义时位阶评分 +10%",
+    "effects": [
+     {
+      "k": "coin",
+      "v": -300
+     },
+     {
+      "k": "grain",
+      "v": -400
+     },
+     {
+      "k": "prestige",
+      "v": 30
+     }
+    ],
+    "delayed": {
+     "text": "起义时位阶评分 +10%",
+     "afterXun": null,
+     "effects": []
+    }
+   },
+   {
+    "label": "给一半",
+    "text": "钱帛 −150、粮 −200，威望 +10",
+    "effects": [
+     {
+      "k": "coin",
+      "v": -150
+     },
+     {
+      "k": "grain",
+      "v": -200
+     },
+     {
+      "k": "prestige",
+      "v": 10
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "推说没有",
+    "text": "威望 −20 → 起事后第一次向上级求援被拒",
+    "effects": [
+     {
+      "k": "prestige",
+      "v": -20
+     }
+    ],
+    "delayed": {
+     "text": "起事后第一次向上级求援被拒",
+     "afterXun": null,
+     "effects": []
+    }
+   }
+  ],
+  "defaultOption": 1
+ },
+ {
+  "id": "积4",
+  "phase": "accum",
+  "title": "白土书「甲子」",
+  "kind": "small",
+  "when": "积累期最后 3 旬。",
+  "body": "上面传话，要各处用白土在官府门上写「甲子」二字。写得越多，起事那天应的人越多，也越容易被官府察觉。",
+  "history": "「以白土书京城寺门及州郡官府，皆作『甲子』字」（《后汉书·皇甫嵩传》）。",
+  "advisor": "写在县门上最有声势，也最险。",
+  "options": [
+   {
+    "label": "县城和各乡亭都写",
+    "text": "风声 +20，起事当旬编伍转兵 +15%",
+    "effects": [
+     {
+      "k": "pressure",
+      "v": 20
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "只写乡亭",
+    "text": "风声 +8，转兵 +5%",
+    "effects": [
+     {
+      "k": "pressure",
+      "v": 8
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "不写",
+    "text": "威望 −10",
+    "effects": [
+     {
+      "k": "prestige",
+      "v": -10
+     }
+    ],
+    "delayed": null
+   }
+  ],
+  "defaultOption": 1
+ },
+ {
+  "id": "积5",
+  "phase": "accum",
+  "title": "形迹可疑的弟子",
+  "kind": "small",
+  "when": "积累期，编伍 ≥ 300 时（伏笔，原型是告密的唐周）。",
+  "body": "一名弟子近来常往县城跑，回来时袖里藏着钱，问他去做什么，支支吾吾。",
+  "history": "起事前，张角弟子济南人唐周上书告密，马元义因此被车裂于洛阳（《后汉书·皇甫嵩传》）。",
+  "advisor": "宁可错疑，不可放过。当然，冤枉了好人，别人也会寒心。",
+  "options": [
+   {
+    "label": "盘问并关起来",
+    "text": "道心 −3；他若真是内奸，就泄不了密",
+    "effects": [
+     {
+      "k": "daoXin",
+      "v": -3
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "派人暗中盯着",
+    "text": "占用 1 名人物 1 旬，查清真假后再处置",
+    "effects": [],
+    "delayed": null
+   },
+   {
+    "label": "不管 → 他若是内奸",
+    "text": "起事前一旬风声 +30，编伍的人折损 20%",
+    "effects": [
+     {
+      "k": "pressure",
+      "v": 30
+     }
+    ],
+    "delayed": null
+   }
+  ],
+  "note": "此人是内奸的概率 40%，开局时就定好，选项只决定玩家能不能发现。",
+  "defaultOption": 2
+ },
+ {
+  "id": "积6",
+  "phase": "accum",
+  "title": "坞堡主设宴",
+  "kind": "small",
+  "when": "积累期随机。",
+  "body": "本乡最大的坞堡主派人来请，说是听闻你医术高明，想请你给他老母看病。",
+  "advisor": "豪强向来看不起我们，突然请客，必有所图。",
+  "options": [
+   {
+    "label": "赴宴并用心治病",
+    "text": "粮 −50，这家好感 +20 →",
+    "effects": [
+     {
+      "k": "grain",
+      "v": -50
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "征粮时这家愿意交一半粮，不用强攻",
+    "text": "",
+    "effects": [],
+    "delayed": null
+   },
+   {
+    "label": "赴宴，席间顺势传道",
+    "text": "信众 +80，风声 +10，这家好感 −10",
+    "effects": [
+     {
+      "k": "followers",
+      "v": 80
+     },
+     {
+      "k": "pressure",
+      "v": 10
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "推辞",
+    "text": "这家好感 −10",
+    "effects": [],
+    "delayed": null
+   }
+  ],
+  "defaultOption": 2
+ },
+ {
+  "id": "①-1",
+  "phase": 1,
+  "title": "县狱里的囚徒",
+  "kind": "small",
+  "when": "攻占县城后第 1 旬必出。",
+  "body": "打开县狱，里面关着欠租的农夫、斗殴的游侠，还有一个据说杀过人的亡命徒。",
+  "advisor": "这些人恨官府，用得好就是一把刀。",
+  "options": [
+   {
+    "label": "全部放出编入道众",
+    "text": "兵员 +60，军纪 −5",
+    "effects": [
+     {
+      "k": "soldiers",
+      "v": 60
+     },
+     {
+      "k": "morale",
+      "v": -5
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "甄别后再放",
+    "text": "兵员 +40，投奔名单多 1 名剑术或游说特长的 2–3 星人才",
+    "effects": [
+     {
+      "k": "soldiers",
+      "v": 40
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "继续关着",
+    "text": "民心 +5",
+    "effects": [
+     {
+      "k": "daoXin",
+      "v": 5
+     }
+    ],
+    "delayed": null
+   }
+  ],
+  "defaultOption": 1
+ },
+ {
+  "id": "①-2",
+  "phase": 1,
+  "title": "县署里的户籍账册",
+  "kind": "small",
+  "when": "攻占县城后第 1 旬必出。",
+  "body": "县署里堆着户籍、田亩和欠税的账册。烧了，百姓欠官府的租税一笔勾销；留着，按册征粮要容易得多。",
+  "history": "黄巾起事，「所在燔烧官府」（《后汉书·皇甫嵩传》）。",
+  "advisor": "烧了人心大快，可将来征粮就要挨家去问了。",
+  "options": [
+   {
+    "label": "当众烧掉",
+    "text": "道心 +8，信众 +150 → 本幕征粮收益 −20%",
+    "effects": [
+     {
+      "k": "daoXin",
+      "v": 8
+     },
+     {
+      "k": "followers",
+      "v": 150
+     }
+    ],
+    "delayed": {
+     "text": "本幕征粮收益 −20%",
+     "afterXun": null,
+     "effects": []
+    }
+   },
+   {
+    "label": "留着",
+    "text": "征粮收益 +20%，道心 −3",
+    "effects": [
+     {
+      "k": "daoXin",
+      "v": -3
+     }
+    ],
+    "delayed": null
+   }
+  ],
+  "defaultOption": 0
+ },
+ {
+  "id": "①-3",
+  "phase": 1,
+  "title": "闭门的大户",
+  "kind": "small",
+  "when": "① 期间。",
+  "body": "城东几家大户紧闭院门，家丁在墙头张望。听说院里存着粮食和铜钱。",
+  "advisor": "城里的人都看着。抢了他们，别的富户会逃；不动，又显得我们怕了。",
+  "options": [
+   {
+    "label": "破门抄没",
+    "text": "粮 +600、钱帛 +300，压力 +8 → 投奔名单两旬内不出士人",
+    "effects": [
+     {
+      "k": "grain",
+      "v": 600
+     },
+     {
+      "k": "coin",
+      "v": 300
+     },
+     {
+      "k": "pressure",
+      "v": 8
+     }
+    ],
+    "delayed": {
+     "text": "投奔名单两旬内不出士人",
+     "afterXun": 2,
+     "effects": []
+    }
+   },
+   {
+    "label": "派人劝他们捐粮",
+    "text": "粮 +200，供奉每旬 +20",
+    "effects": [
+     {
+      "k": "grain",
+      "v": 200
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "不动",
+    "text": "威望 −5",
+    "effects": [
+     {
+      "k": "prestige",
+      "v": -5
+     }
+    ],
+    "delayed": null
+   }
+  ],
+  "defaultOption": 1
+ },
+ {
+  "id": "①-4",
+  "phase": 1,
+  "title": "黄巾不够用",
+  "kind": "small",
+  "when": "① 期间，兵员 ≥ 400。",
+  "body": "起事的人越来越多，城里的黄布早用完了。新来的人头上什么都没有，和官府的人分不清。",
+  "history": "黄巾「皆着黄巾为标帜」（《后汉书·皇甫嵩传》）。",
+  "advisor": "标帜不齐，打起来要误伤自家人。",
+  "options": [
+   {
+    "label": "拆县署的帷帐染黄",
+    "text": "钱帛 −50，道心 +3",
+    "effects": [
+     {
+      "k": "coin",
+      "v": -50
+     },
+     {
+      "k": "daoXin",
+      "v": 3
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "向商队高价买布",
+    "text": "钱帛 −200，道心 +5，本节点战力 +5%",
+    "effects": [
+     {
+      "k": "coin",
+      "v": -200
+     },
+     {
+      "k": "daoXin",
+      "v": 5
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "用黄土抹额充数",
+    "text": "道心 −2",
+    "effects": [
+     {
+      "k": "daoXin",
+      "v": -2
+     }
+    ],
+    "delayed": null
+   }
+  ],
+  "defaultOption": 0
+ },
+ {
+  "id": "②-1",
+  "phase": 2,
+  "title": "开仓那一天",
+  "kind": "small",
+  "when": "② 开官仓时必出。",
+  "body": "官仓一开，城外的流民全涌进来，推挤中有人被踩伤，有人抢了就跑。",
+  "advisor": "先定好规矩再放，来的人少些，但都留得住。",
+  "options": [
+   {
+    "label": "按户定量发放",
+    "text": "按第十八节开仓数值，信众 +800",
+    "effects": [
+     {
+      "k": "followers",
+      "v": 800
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "敞开随便拿",
+    "text": "信众 +1,200，另耗粮 2,000，道心 −3 → 「粮价飞涨」提前一旬",
+    "effects": [
+     {
+      "k": "followers",
+      "v": 1200
+     },
+     {
+      "k": "daoXin",
+      "v": -3
+     }
+    ],
+    "delayed": {
+     "text": "「粮价飞涨」提前一旬",
+     "afterXun": null,
+     "effects": []
+    }
+   },
+   {
+    "label": "只发给愿意入道的人",
+    "text": "信众 +600，道心 +5",
+    "effects": [
+     {
+      "k": "followers",
+      "v": 600
+     },
+     {
+      "k": "daoXin",
+      "v": 5
+     }
+    ],
+    "delayed": null
+   }
+  ],
+  "defaultOption": 0
+ },
+ {
+  "id": "②-2",
+  "phase": 2,
+  "title": "流民里的郎中",
+  "kind": "small",
+  "when": "② 之后，流民投奔累计 ≥ 500。",
+  "body": "流民里有个背药箱的中年人，自称南阳郎中，一路给人看病不收钱。",
+  "advisor": "懂医的人，比十个壮丁还有用。",
+  "options": [
+   {
+    "label": "请他主持伤兵营",
+    "text": "得 1 名 3 星医药人才，安家费减半",
+    "effects": [],
+    "delayed": null
+   },
+   {
+    "label": "让他跟着弟子施符水",
+    "text": "道心 +5，他的忠诚 −10",
+    "effects": [
+     {
+      "k": "daoXin",
+      "v": 5
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "不理",
+    "text": "他第二旬离开",
+    "effects": [],
+    "delayed": null
+   }
+  ],
+  "note": "人物池里的张机若还没被人收走，这个郎中有 10% 的机会就是张机。",
+  "defaultOption": 0
+ },
+ {
+  "id": "③-1",
+  "phase": 3,
+  "title": "党人要回洛阳",
+  "kind": "small",
+  "when": "③ 开始时必出。",
+  "body": "消息传来，朝廷赦免了被禁锢多年的党人。城里几个读书人收拾行装，说要回洛阳去。",
+  "history": "中平元年三月，皇甫嵩请解党禁，灵帝从之（《后汉书·皇甫嵩传》）。",
+  "advisor": "这些人一走，官府就多了几个出主意的；留下来，又未必真心。",
+  "options": [
+   {
+    "label": "好言相留",
+    "text": "钱帛 −100，投奔名单本旬多 1 名理政人才",
+    "effects": [
+     {
+      "k": "coin",
+      "v": -100
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "放他们走",
+    "text": "民心 +3",
+    "effects": [
+     {
+      "k": "daoXin",
+      "v": 3
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "扣下",
+    "text": "压力 +5 → 两个节点内士人不来投奔",
+    "effects": [
+     {
+      "k": "pressure",
+      "v": 5
+     }
+    ],
+    "delayed": {
+     "text": "两个节点内士人不来投奔",
+     "afterXun": null,
+     "effects": []
+    }
+   }
+  ],
+  "defaultOption": 1
+ },
+ {
+  "id": "③-2",
+  "phase": 3,
+  "title": "三路大军的消息",
+  "kind": "small",
+  "when": "③ 期间（伏笔）。",
+  "body": "商队带来消息：朝廷派了三路大军，皇甫嵩、朱儁往颍川，卢植往冀州；南阳太守秦颉也在调兵。",
+  "history": "发五校、三河骑士及募精勇，合四万余人，嵩、儁各统一军（《后汉书·皇甫嵩传》）。",
+  "advisor": "消息未必全准，但宁可信其有。",
+  "options": [
+   {
+    "label": "加固城防",
+    "text": "下一座城门或箭楼工期 −30%",
+    "effects": [],
+    "delayed": null
+   },
+   {
+    "label": "派斥候打探",
+    "text": "占用 1 名人物 1 旬，本节点侦察准确度 +20%",
+    "effects": [],
+    "delayed": null
+   },
+   {
+    "label": "向张曼成求援",
+    "text": "威望 −5 → 下一次讨伐时有 300 援军",
+    "effects": [
+     {
+      "k": "prestige",
+      "v": -5
+     }
+    ],
+    "delayed": {
+     "text": "下一次讨伐时有 300 援军",
+     "afterXun": null,
+     "effects": []
+    }
+   }
+  ],
+  "defaultOption": 0
+ },
+ {
+  "id": "④-1",
+  "phase": 4,
+  "title": "谁来守城",
+  "kind": "small",
+  "when": "④ 出征长社之前必出（「波才来信」之后）。",
+  "body": "本部要北上长社，城里总得留个人。几位头领都想跟着去立功。",
+  "advisor": "留下的人要镇得住，也要靠得住。",
+  "options": [
+   {
+    "label": "指定一名人物留守",
+    "text": "守城战力按他的统率算；忠诚 < 40 的人留守，出征期间有 20% 献城",
+    "effects": [],
+    "delayed": null
+   },
+   {
+    "label": "军师自己留守",
+    "text": "本节点军师汇报准确率 −10%，守城没有献城风险",
+    "effects": [],
+    "delayed": null
+   }
+  ],
+  "defaultOption": 1
+ },
+ {
+  "id": "④-2",
+  "phase": 4,
+  "title": "波才催粮",
+  "kind": "small",
+  "when": "④ 长社围城期间。",
+  "body": "长社城下，波才派人来催粮，说围城的兵已经吃不饱了。",
+  "advisor": "给了粮，城里就紧；不给，将来分功劳也没我们的份。",
+  "options": [
+   {
+    "label": "送粮 1,500",
+    "text": "威望 +20",
+    "effects": [
+     {
+      "k": "prestige",
+      "v": 20
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "送 500",
+    "text": "威望 +5",
+    "effects": [
+     {
+      "k": "prestige",
+      "v": 5
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "推说路断",
+    "text": "威望 −15 → 长社若照史实大败，本部道心损失减半（「我们本来就没指望他」）",
+    "effects": [
+     {
+      "k": "prestige",
+      "v": -15
+     }
+    ],
+    "delayed": {
+     "text": "长社若照史实大败，本部道心损失减半（「我们本来就没指望他」）",
+     "afterXun": null,
+     "effects": []
+    }
+   }
+  ],
+  "defaultOption": 1
+ },
+ {
+  "id": "④-3",
+  "phase": 4,
+  "title": "长社的溃兵",
+  "kind": "small",
+  "when": "长社之战结束后必出。",
+  "body": "长社的火光过后，一批批烧伤的溃兵逃到城下，有人还拖着兵器。",
+  "history": "皇甫嵩纵火大呼，「贼惊乱奔走」（《后汉书·皇甫嵩传》）。",
+  "advisor": "收下他们，城里多几百张嘴；不收，他们会去投官府或者落草。",
+  "options": [
+   {
+    "label": "全收",
+    "text": "兵员 +300、信众 +200，粮 −500 → 三旬内「城中疫病」概率 +20%",
+    "effects": [
+     {
+      "k": "soldiers",
+      "v": 300
+     },
+     {
+      "k": "followers",
+      "v": 200
+     },
+     {
+      "k": "grain",
+      "v": -500
+     }
+    ],
+    "delayed": {
+     "text": "三旬内「城中疫病」概率 +20%",
+     "afterXun": 3,
+     "effects": []
+    }
+   },
+   {
+    "label": "只收带兵器的",
+    "text": "兵员 +150，兵器 +100",
+    "effects": [
+     {
+      "k": "soldiers",
+      "v": 150
+     },
+     {
+      "k": "weapon",
+      "v": 100
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "闭门不纳",
+    "text": "道心 −5",
+    "effects": [
+     {
+      "k": "daoXin",
+      "v": -5
+     }
+    ],
+    "delayed": null
+   }
+  ],
+  "defaultOption": 1
+ },
+ {
+  "id": "⑤-1",
+  "phase": 5,
+  "title": "神上使战死",
+  "kind": "small",
+  "when": "⑤ 中段必出。",
+  "body": "南阳传来消息：神上使张曼成被太守秦颉所杀。城里人心惶惶，有人在偷偷摘黄巾。",
+  "history": "六月，南阳太守秦颉击杀张曼成（《后汉书·朱儁传》）。",
+  "advisor": "消息瞒不住，但怎么说，由我们定。",
+  "options": [
+   {
+    "label": "挂白幡公开哀悼",
+    "text": "道心 −5 → 之后三旬道心不再自然下降",
+    "effects": [
+     {
+      "k": "daoXin",
+      "v": -5
+     }
+    ],
+    "delayed": {
+     "text": "之后三旬道心不再自然下降",
+     "afterXun": null,
+     "effects": []
+    }
+   },
+   {
+    "label": "封锁消息",
+    "text": "道心不变 → 两旬后消息传开，道心 −15",
+    "effects": [],
+    "delayed": {
+     "text": "两旬后消息传开，道心 −15",
+     "afterXun": 2,
+     "effects": [
+      {
+       "k": "daoXin",
+       "v": -15
+      }
+     ]
+    }
+   },
+   {
+    "label": "宣称神上使已升天",
+    "text": "道心 +5，信仰低的人才忠诚 −5",
+    "effects": [
+     {
+      "k": "daoXin",
+      "v": 5
+     }
+    ],
+    "delayed": null
+   }
+  ],
+  "defaultOption": 0
+ },
+ {
+  "id": "⑤-2",
+  "phase": 5,
+  "title": "宛城的赵弘",
+  "kind": "small",
+  "when": "「神上使战死」之后。",
+  "body": "宛城的黄巾推举赵弘为帅，十几万人据城死守，派人来请你带兵入城。",
+  "history": "「贼更以赵弘为帅，众浸盛，遂十余万，据宛城」（《后汉书·朱儁传》）。",
+  "advisor": "宛城是死地也是活路，就看朱儁来得快不快。",
+  "options": [
+   {
+    "label": "率部入宛城",
+    "text": "带走一半兵员，进入宛城守城战；守住一旬威望 +20",
+    "effects": [
+     {
+      "k": "prestige",
+      "v": 20
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "送粮援助",
+    "text": "粮 −1,000，威望 +15",
+    "effects": [
+     {
+      "k": "grain",
+      "v": -1000
+     },
+     {
+      "k": "prestige",
+      "v": 15
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "固守本县",
+    "text": "威望 −10",
+    "effects": [
+     {
+      "k": "prestige",
+      "v": -10
+     }
+    ],
+    "delayed": null
+   }
+  ],
+  "defaultOption": 2
+ },
+ {
+  "id": "⑤-3",
+  "phase": 5,
+  "title": "地上的一堆黄巾",
+  "kind": "small",
+  "when": "⑤，道心 < 40 时必出。",
+  "body": "早上点卯，营里少了几十个人，地上丢着一堆黄巾。",
+  "advisor": "这时候杀人立威，只会走得更多。",
+  "options": [
+   {
+    "label": "加发一顿口粮",
+    "text": "粮 −300，道心 +5，流失止住",
+    "effects": [
+     {
+      "k": "grain",
+      "v": -300
+     },
+     {
+      "k": "daoXin",
+      "v": 5
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "抓回来当众处罚",
+    "text": "道心 +3，信众 −5%",
+    "effects": [
+     {
+      "k": "daoXin",
+      "v": 3
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "让想走的人走",
+    "text": "兵员 −10%，留下的人军纪 +10",
+    "effects": [
+     {
+      "k": "morale",
+      "v": 10
+     }
+    ],
+    "delayed": null
+   }
+  ],
+  "defaultOption": 0
+ },
+ {
+  "id": "⑤-4",
+  "phase": 5,
+  "title": "太守的密使",
+  "kind": "small",
+  "when": "⑤，压力 ≥ 50（「受招安」分岔的入口）。",
+  "body": "一个商贩模样的人夜里求见，带来太守的口信：只要交出城池，可免你一死，还能给个小官。",
+  "advisor": "是真是假难说；就算是真，降了之后也未必有好下场。",
+  "options": [
+   {
+    "label": "答应",
+    "text": "进入「受招安」分岔准备，信众 −50%、道心 −30，压力归零",
+    "effects": [
+     {
+      "k": "daoXin",
+      "v": -30
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "假意周旋拖时间",
+    "text": "下一次讨伐推迟 3 旬，30% 被识破则压力 +20",
+    "effects": [
+     {
+      "k": "pressure",
+      "v": 20
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "斩使明志",
+    "text": "道心 +10，压力 +15",
+    "effects": [
+     {
+      "k": "daoXin",
+      "v": 10
+     },
+     {
+      "k": "pressure",
+      "v": 15
+     }
+    ],
+    "delayed": null
+   }
+  ],
+  "defaultOption": 2
+ },
+ {
+  "id": "⑥-1",
+  "phase": 6,
+  "title": "冒着箭抢收",
+  "kind": "small",
+  "when": "八月秋收前一旬必出。",
+  "body": "秋粟熟了，可城外常有官军游骑出没，下地收割的人已经被射杀了几个。",
+  "advisor": "晚收几天，粟就落在地里；早收，要拿人命去换。",
+  "options": [
+   {
+    "label": "派兵护着抢收",
+    "text": "秋收足额，兵员 −5%",
+    "effects": [],
+    "delayed": null
+   },
+   {
+    "label": "只收近城的田",
+    "text": "秋收 −30%",
+    "effects": [],
+    "delayed": null
+   },
+   {
+    "label": "夜里偷偷收",
+    "text": "秋收 −15%，30% 被发现则兵员 −8%",
+    "effects": [],
+    "delayed": null
+   }
+  ],
+  "defaultOption": 1
+ },
+ {
+  "id": "⑥-2",
+  "phase": 6,
+  "title": "大贤良师病重",
+  "kind": "small",
+  "when": "⑥ 中段必出（伏笔）。",
+  "body": "冀州来的道士悄悄说，大贤良师在广宗病得很重，已经好几天没有露面。",
+  "history": "张角病死于广宗，城破后被剖棺戮尸、传首京师（《后汉书·皇甫嵩传》）。",
+  "advisor": "这话要是传出去，比官军来了还可怕。",
+  "options": [
+   {
+    "label": "设坛为大贤良师祈福",
+    "text": "钱帛 −300，道心 +5 → ⑦ 「广宗城破」的道心打击减半",
+    "effects": [
+     {
+      "k": "coin",
+      "v": -300
+     },
+     {
+      "k": "daoXin",
+      "v": 5
+     }
+    ],
+    "delayed": {
+     "text": "⑦ 「广宗城破」的道心打击减半",
+     "afterXun": null,
+     "effects": []
+    }
+   },
+   {
+    "label": "严令不许传",
+    "text": "没有变化",
+    "effects": [],
+    "delayed": null
+   },
+   {
+    "label": "派人北上探问",
+    "text": "占用 1 名人物 2 旬，带回广宗的准确消息（军师对 ⑦ 的预测准确率 +20%）",
+    "effects": [],
+    "delayed": null
+   }
+  ],
+  "defaultOption": 1
+ },
+ {
+  "id": "⑥-3",
+  "phase": 6,
+  "title": "北上救广宗",
+  "kind": "small",
+  "when": "⑥，信众 ≥ 2,000（「投黑山」线的入口）。",
+  "body": "广宗告急，张梁派人四处求援。路很远，还要穿过官军的防区。",
+  "history": "皇甫嵩与张梁战于广宗，「梁众精勇，嵩不能克」（《后汉书·皇甫嵩传》）。",
+  "advisor": "去了未必回得来；可不去，将来北边就没有我们的人了。",
+  "options": [
+   {
+    "label": "派 500 兵北上",
+    "text": "兵员 −500，「投黑山」条件之一达成，结识太行山余部头目",
+    "effects": [
+     {
+      "k": "soldiers",
+      "v": -500
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "送信表忠",
+    "text": "威望 +5",
+    "effects": [
+     {
+      "k": "prestige",
+      "v": 5
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "不理",
+    "text": "威望 −10",
+    "effects": [
+     {
+      "k": "prestige",
+      "v": -10
+     }
+    ],
+    "delayed": null
+   }
+  ],
+  "defaultOption": 1
+ },
+ {
+  "id": "⑦-1",
+  "phase": 7,
+  "title": "广宗城破",
+  "kind": "small",
+  "when": "⑦ 开始时必出。",
+  "body": "广宗城破，张梁战死，大贤良师的棺木被挖出来，首级送往洛阳。消息一天之内传遍全城。",
+  "history": "「斩梁，获首三万级……角先已病死，乃剖棺戮尸，传首京师」（《后汉书·皇甫嵩传》）。",
+  "advisor": "这一关过不去，人就散了。",
+  "options": [
+   {
+    "label": "为大贤良师发丧",
+    "text": "钱帛 −200，道心 −10",
+    "effects": [
+     {
+      "k": "coin",
+      "v": -200
+     },
+     {
+      "k": "daoXin",
+      "v": -10
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "宣称黄天未死、大贤良师尸解升仙",
+    "text": "道心 −5，信仰低的人才忠诚 −10",
+    "effects": [
+     {
+      "k": "daoXin",
+      "v": -5
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "什么都不说",
+    "text": "道心 −20",
+    "effects": [
+     {
+      "k": "daoXin",
+      "v": -20
+     }
+    ],
+    "delayed": null
+   }
+  ],
+  "defaultOption": 0
+ },
+ {
+  "id": "⑦-2",
+  "phase": 7,
+  "title": "下曲阳的最后一封信",
+  "kind": "small",
+  "when": "⑦ 十一月。",
+  "body": "地公将军张宝从下曲阳送来一封信，要各地黄巾在冬至那天一齐起兵，牵制官军。",
+  "history": "皇甫嵩与巨鹿太守郭典攻张宝于下曲阳，斩之（《后汉书·皇甫嵩传》）。",
+  "advisor": "下曲阳怕是守不住了。这封信，是要我们陪葬，还是要我们留个火种？",
+  "options": [
+   {
+    "label": "照信起兵出击",
+    "text": "出征一次，胜则威望 +40，败则兵员 −40%",
+    "effects": [
+     {
+      "k": "prestige",
+      "v": 40
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "按兵不动",
+    "text": "威望 −10",
+    "effects": [
+     {
+      "k": "prestige",
+      "v": -10
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "借机分兵转移进山",
+    "text": "进入「落草为寇」分岔准备，带走一半资源",
+    "effects": [],
+    "delayed": null
+   }
+  ],
+  "defaultOption": 1
+ },
+ {
+  "id": "⑦-3",
+  "phase": 7,
+  "title": "冬衣",
+  "kind": "small",
+  "when": "⑦ 十一月。",
+  "body": "天冷了，营里很多人还穿着单衣，夜里冻病的越来越多。",
+  "advisor": "冬衣比刀枪要紧。",
+  "options": [
+   {
+    "label": "买布做冬衣",
+    "text": "钱帛 −400，道心 +5，疫病概率 −20%",
+    "effects": [
+     {
+      "k": "coin",
+      "v": -400
+     },
+     {
+      "k": "daoXin",
+      "v": 5
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "拆民居的帷帐",
+    "text": "民居 −1 级，道心 +2",
+    "effects": [
+     {
+      "k": "daoXin",
+      "v": 2
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "硬扛",
+    "text": "兵员 −5%，道心 −5",
+    "effects": [
+     {
+      "k": "daoXin",
+      "v": -5
+     }
+    ],
+    "delayed": null
+   }
+  ],
+  "defaultOption": 2
+ },
+ {
+  "id": "⑦-4",
+  "phase": 7,
+  "title": "改元中平",
+  "kind": "small",
+  "when": "⑦ 十二月必出，是第一幕的最后一张小事件。",
+  "body": "朝廷的诏书传到：黄巾已平，改年号为「中平」。城外的告示上写着：降者免罪。",
+  "history": "「以黄巾既平，故改年为中平」（《后汉书·皇甫嵩传》）。",
+  "advisor": "朝廷说平了，可我们还在。接下来怎么走，得定了。",
+  "options": [
+   {
+    "label": "开幕终分岔选择（见第五节），前面各张卡留下的「受招安」「投黑山」「落草为寇」准备状态在这里兑现",
+    "text": "",
+    "effects": [],
+    "delayed": null
+   }
+  ],
+  "defaultOption": -1
+ },
+ {
+  "id": "G1",
+  "phase": null,
+  "nodes": [
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "title": "粥棚前闹事",
+  "kind": "small",
+  "cat": "民生",
+  "when": "补充篇 27.2",
+  "body": "粥棚的锅见了底，排队的人推倒了棚柱，有人喊「黄天也不管饭」。",
+  "advisor": "先把人稳住，粮的事再想办法。",
+  "advisorPick": 0,
+  "options": [
+   {
+    "label": "开仓平息",
+    "text": "粮 −300，道心 +3",
+    "effects": [
+     {
+      "k": "grain",
+      "v": -300
+     },
+     {
+      "k": "daoXin",
+      "v": 3
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "强行弹压",
+    "text": "信众 −150，道心 −6",
+    "effects": [
+     {
+      "k": "followers",
+      "v": -150
+     },
+     {
+      "k": "daoXin",
+      "v": -6
+     }
+    ],
+    "delayed": null
+   }
+  ],
+  "defaultOption": 1,
+  "batch": 1
+ },
+ {
+  "id": "G2",
+  "phase": null,
+  "nodes": [
+   2,
+   3,
+   4
+  ],
+  "title": "城中疫病",
+  "kind": "small",
+  "cat": "民生",
+  "when": "补充篇 27.2",
+  "body": "城南流民棚里接连有人发热，已经抬出去三个。",
+  "advisor": "符水能安人心，可救不了所有人。",
+  "advisorPick": 0,
+  "options": [
+   {
+    "label": "符水救治",
+    "text": "粮 −200，道心 +5，信众 −60",
+    "effects": [
+     {
+      "k": "grain",
+      "v": -200
+     },
+     {
+      "k": "daoXin",
+      "v": 5
+     },
+     {
+      "k": "followers",
+      "v": -60
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "封锁城南",
+    "text": "信众 −180",
+    "effects": [
+     {
+      "k": "followers",
+      "v": -180
+     }
+    ],
+    "delayed": null
+   }
+  ],
+  "defaultOption": 1,
+  "batch": 1
+ },
+ {
+  "id": "G3",
+  "phase": null,
+  "nodes": [
+   3,
+   4,
+   5,
+   6
+  ],
+  "title": "粮价飞涨",
+  "kind": "small",
+  "cat": "民生",
+  "when": "补充篇 27.2",
+  "body": "商路断了，市上一斗米的价钱翻了三倍。",
+  "advisor": "限价会亏钱，不限价会丢人心。",
+  "advisorPick": 0,
+  "options": [
+   {
+    "label": "限价",
+    "text": "钱帛 −300，道心 +2",
+    "effects": [
+     {
+      "k": "coin",
+      "v": -300
+     },
+     {
+      "k": "daoXin",
+      "v": 2
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "不管",
+    "text": "道心 −5",
+    "effects": [
+     {
+      "k": "daoXin",
+      "v": -5
+     }
+    ],
+    "delayed": null
+   }
+  ],
+  "defaultOption": 1,
+  "batch": 1
+ },
+ {
+  "id": "G4",
+  "phase": null,
+  "nodes": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "title": "符水不灵",
+  "kind": "small",
+  "cat": "太平道",
+  "when": "补充篇 27.2",
+  "body": "一个喝了符水的孩子没救过来，他娘跪在道坛前哭。",
+  "advisor": "这事要是传开，比官军还难对付。",
+  "advisorPick": 1,
+  "options": [
+   {
+    "label": "推给「心不诚」",
+    "text": "信众 −90",
+    "effects": [
+     {
+      "k": "followers",
+      "v": -90
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "开仓补偿",
+    "text": "粮 −150，道心 +2",
+    "effects": [
+     {
+      "k": "grain",
+      "v": -150
+     },
+     {
+      "k": "daoXin",
+      "v": 2
+     }
+    ],
+    "delayed": null
+   }
+  ],
+  "defaultOption": 0,
+  "batch": 1
+ },
+ {
+  "id": "G5",
+  "phase": null,
+  "nodes": [
+   2,
+   3,
+   4,
+   5,
+   6
+  ],
+  "title": "祭酒争权",
+  "kind": "small",
+  "cat": "太平道",
+  "when": "补充篇 27.2",
+  "body": "老祭酒说年轻弟子不懂规矩，要你把道坛的事全交给他。",
+  "advisor": "老祭酒资历深，可权都给了他，坛里就只听他的。",
+  "advisorPick": 1,
+  "options": [
+   {
+    "label": "支持老祭酒",
+    "text": "道心 +2，威望 −5",
+    "effects": [
+     {
+      "k": "daoXin",
+      "v": 2
+     },
+     {
+      "k": "prestige",
+      "v": -5
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "加一位年轻祭酒分权",
+    "text": "道心 −1，威望 +5",
+    "effects": [
+     {
+      "k": "daoXin",
+      "v": -1
+     },
+     {
+      "k": "prestige",
+      "v": 5
+     }
+    ],
+    "delayed": null
+   }
+  ],
+  "defaultOption": 1,
+  "batch": 1
+ },
+ {
+  "id": "G6",
+  "phase": null,
+  "nodes": [
+   2,
+   3
+  ],
+  "title": "「苍天已死」谶语传遍邻乡",
+  "kind": "small",
+  "cat": "太平道",
+  "when": "补充篇 27.2",
+  "body": "「苍天已死，黄天当立」八个字，邻乡的孩子都会唱了。",
+  "advisor": "风头正好，可官府也听得见。",
+  "advisorPick": 0,
+  "options": [
+   {
+    "label": "顺势布道",
+    "text": "信众 +200，压力 +8",
+    "effects": [
+     {
+      "k": "followers",
+      "v": 200
+     },
+     {
+      "k": "pressure",
+      "v": 8
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "低调",
+    "text": "压力 −3",
+    "effects": [
+     {
+      "k": "pressure",
+      "v": -3
+     }
+    ],
+    "delayed": null
+   }
+  ],
+  "defaultOption": 1,
+  "batch": 1
+ },
+ {
+  "id": "G7",
+  "phase": null,
+  "nodes": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "title": "乡勇夜袭",
+  "kind": "small",
+  "cat": "军务",
+  "when": "补充篇 27.2",
+  "body": "半夜邻乡的乡勇摸到城下，放火烧了城外两垛柴。",
+  "advisor": "人不多，追出去怕中埋伏。",
+  "advisorPick": 1,
+  "options": [
+   {
+    "label": "出城追击",
+    "text": "威望 +8，兵员 −30",
+    "effects": [
+     {
+      "k": "prestige",
+      "v": 8
+     },
+     {
+      "k": "soldiers",
+      "v": -30
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "闭门不出",
+    "text": "木石 −100",
+    "effects": [
+     {
+      "k": "wood",
+      "v": -100
+     }
+    ],
+    "delayed": null
+   }
+  ],
+  "defaultOption": 1,
+  "batch": 1
+ },
+ {
+  "id": "G8",
+  "phase": null,
+  "nodes": [
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "title": "抓到官军斥候",
+  "kind": "small",
+  "cat": "军务",
+  "when": "补充篇 27.2",
+  "body": "城外巡逻抓到一个穿便服的人，身上搜出画着城门的木牍。",
+  "advisor": "留着他比杀了有用。",
+  "advisorPick": 1,
+  "options": [
+   {
+    "label": "拷问",
+    "text": "得到准确情报：压力 −2",
+    "effects": [
+     {
+      "k": "pressure",
+      "v": -2
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "放回去传假消息",
+    "text": "压力 −10 → 两旬后可能被识破，压力 +10",
+    "effects": [
+     {
+      "k": "pressure",
+      "v": -10
+     }
+    ],
+    "delayed": {
+     "afterXun": 2,
+     "text": "假消息被识破了，压力 +10",
+     "effects": [
+      {
+       "k": "pressure",
+       "v": 10
+      }
+     ]
+    }
+   }
+  ],
+  "defaultOption": 0,
+  "batch": 1
+ },
+ {
+  "id": "G9",
+  "phase": null,
+  "nodes": [
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "title": "逃兵被抓",
+  "kind": "small",
+  "cat": "军务",
+  "when": "补充篇 27.2",
+  "body": "三个道众夜里翻墙想跑，被巡夜的抓了回来。",
+  "advisor": "怎么处置，全城都看着。",
+  "advisorPick": 1,
+  "options": [
+   {
+    "label": "当众处置",
+    "text": "道心 +4，信众 −30",
+    "effects": [
+     {
+      "k": "daoXin",
+      "v": 4
+     },
+     {
+      "k": "followers",
+      "v": -30
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "放走",
+    "text": "道心 −2，军纪 +3",
+    "effects": [
+     {
+      "k": "daoXin",
+      "v": -2
+     },
+     {
+      "k": "morale",
+      "v": 3
+     }
+    ],
+    "delayed": null
+   }
+  ],
+  "defaultOption": 0,
+  "batch": 1
+ },
+ {
+  "id": "G10",
+  "phase": null,
+  "nodes": [
+   2,
+   3,
+   4,
+   5
+  ],
+  "title": "兵器不够",
+  "kind": "small",
+  "cat": "军务",
+  "when": "补充篇 27.2",
+  "body": "兵员过了一千，库里的刀枪连一半人都配不齐。",
+  "advisor": "熔农具来得快，可地就要荒一阵。",
+  "advisorPick": 0,
+  "options": [
+   {
+    "label": "熔农具",
+    "text": "铁 +80，粮 −200（田当季减产）",
+    "effects": [
+     {
+      "k": "iron",
+      "v": 80
+     },
+     {
+      "k": "grain",
+      "v": -200
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "用竹竿",
+    "text": "军纪 −5",
+    "effects": [
+     {
+      "k": "morale",
+      "v": -5
+     }
+    ],
+    "delayed": null
+   }
+  ],
+  "defaultOption": 1,
+  "batch": 1
+ },
+ {
+  "id": "G11",
+  "phase": null,
+  "nodes": [
+   2,
+   3,
+   4,
+   5
+  ],
+  "title": "豪强坞堡拒交粮",
+  "kind": "small",
+  "cat": "外部",
+  "when": "补充篇 27.2",
+  "body": "坞堡主关了门，说要粮就自己来拿。",
+  "advisor": "硬攻能拿到粮，可这家以后就是死敌。",
+  "advisorPick": 1,
+  "options": [
+   {
+    "label": "强攻",
+    "text": "粮 +600，压力 +8，兵员 −60",
+    "effects": [
+     {
+      "k": "grain",
+      "v": 600
+     },
+     {
+      "k": "pressure",
+      "v": 8
+     },
+     {
+      "k": "soldiers",
+      "v": -60
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "谈判分粮",
+    "text": "粮 +400",
+    "effects": [
+     {
+      "k": "grain",
+      "v": 400
+     }
+    ],
+    "delayed": null
+   }
+  ],
+  "defaultOption": 1,
+  "batch": 1
+ },
+ {
+  "id": "G12",
+  "phase": null,
+  "nodes": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "title": "商队过境",
+  "kind": "small",
+  "cat": "外部",
+  "when": "补充篇 27.2",
+  "body": "一队从荆州来的商队要过境，车上装着布和铁。",
+  "advisor": "抢了这一回，以后就没人来了。",
+  "advisorPick": 1,
+  "options": [
+   {
+    "label": "抢",
+    "text": "钱帛 +400，铁 +60 → 之后商人绕道",
+    "effects": [
+     {
+      "k": "coin",
+      "v": 400
+     },
+     {
+      "k": "iron",
+      "v": 60
+     }
+    ],
+    "delayed": {
+     "afterXun": 1,
+     "text": "商人都绕道走了，钱帛 −150",
+     "effects": [
+      {
+       "k": "coin",
+       "v": -150
+      }
+     ]
+    }
+   },
+   {
+    "label": "收过路费",
+    "text": "钱帛 +150",
+    "effects": [
+     {
+      "k": "coin",
+      "v": 150
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "请他们带信打听消息",
+    "text": "压力 −5",
+    "effects": [
+     {
+      "k": "pressure",
+      "v": -5
+     }
+    ],
+    "delayed": null
+   }
+  ],
+  "defaultOption": 1,
+  "batch": 1
+ },
+ {
+  "id": "G13",
+  "phase": null,
+  "nodes": [
+   3,
+   4,
+   5
+  ],
+  "title": "邻县黄巾求援",
+  "kind": "small",
+  "cat": "外部",
+  "when": "补充篇 27.2",
+  "body": "邻县的渠帅派人来，说官军把他们围了。",
+  "advisor": "唇亡齿寒，可我们自己也不宽裕。",
+  "advisorPick": 1,
+  "options": [
+   {
+    "label": "出兵",
+    "text": "兵员 −10%，威望 +20",
+    "effects": [
+     {
+      "k": "soldiersPct",
+      "v": -10
+     },
+     {
+      "k": "prestige",
+      "v": 20
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "只送粮",
+    "text": "粮 −400，威望 +8",
+    "effects": [
+     {
+      "k": "grain",
+      "v": -400
+     },
+     {
+      "k": "prestige",
+      "v": 8
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "不管",
+    "text": "威望 −10",
+    "effects": [
+     {
+      "k": "prestige",
+      "v": -10
+     }
+    ],
+    "delayed": null
+   }
+  ],
+  "defaultOption": 2,
+  "batch": 1
+ },
+ {
+  "id": "G14",
+  "phase": null,
+  "nodes": [
+   3
+  ],
+  "title": "波才来信",
+  "kind": "small",
+  "cat": "外部",
+  "when": "补充篇 27.2",
+  "body": "波才从颍川来信，要你五月带兵北上，到长社合围。",
+  "advisor": "去了是功劳，可家里就空了。",
+  "advisorPick": 1,
+  "options": [
+   {
+    "label": "答应带全部兵马",
+    "text": "威望 +15（长社出征时带全部兵）",
+    "effects": [
+     {
+      "k": "prestige",
+      "v": 15
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "答应带一半",
+    "text": "长社出征时带一半",
+    "effects": [],
+    "delayed": null
+   },
+   {
+    "label": "推说粮草不足",
+    "text": "威望 −10",
+    "effects": [
+     {
+      "k": "prestige",
+      "v": -10
+     }
+    ],
+    "delayed": null
+   }
+  ],
+  "defaultOption": 1,
+  "batch": 1
+ },
+ {
+  "id": "G15",
+  "phase": null,
+  "nodes": [
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "title": "县丞的密信",
+  "kind": "small",
+  "cat": "人物",
+  "when": "补充篇 27.2",
+  "body": "有人在县丞的屋里找到一封没写完的信，收信人是南阳太守。",
+  "advisor": "此人留着能用，就看怎么用。",
+  "advisorPick": 1,
+  "options": [
+   {
+    "label": "当场拆穿",
+    "text": "威望 +5",
+    "effects": [
+     {
+      "k": "prestige",
+      "v": 5
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "假装不知，利用他传假消息",
+    "text": "压力 −15",
+    "effects": [
+     {
+      "k": "pressure",
+      "v": -15
+     }
+    ],
+    "delayed": null
+   }
+  ],
+  "defaultOption": 0,
+  "batch": 1
+ },
+ {
+  "id": "G16",
+  "phase": null,
+  "nodes": [
+   3,
+   4,
+   5,
+   6
+  ],
+  "title": "周仓要求比武",
+  "kind": "small",
+  "cat": "人物",
+  "when": "补充篇 27.2",
+  "body": "周仓扛着刀站在府门口，说要看看你配不配让他跟。",
+  "advisor": "这人只服比他强的。",
+  "advisorPick": 1,
+  "options": [
+   {
+    "label": "亲自应战",
+    "text": "威望 +10",
+    "effects": [
+     {
+      "k": "prestige",
+      "v": 10
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "派副手应战",
+    "text": "威望 +5",
+    "effects": [
+     {
+      "k": "prestige",
+      "v": 5
+     }
+    ],
+    "delayed": null
+   }
+  ],
+  "defaultOption": 1,
+  "batch": 1
+ },
+ {
+  "id": "G17",
+  "phase": null,
+  "nodes": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6
+  ],
+  "title": "弟子远行未归",
+  "kind": "small",
+  "cat": "人物",
+  "when": "补充篇 27.2",
+  "body": "派去邻乡布道的弟子十天没回来，有人说他被亭长抓了。",
+  "advisor": "去找要派人，不找人心会寒。",
+  "advisorPick": 0,
+  "options": [
+   {
+    "label": "派人去找",
+    "text": "钱帛 −100，道心 +2",
+    "effects": [
+     {
+      "k": "coin",
+      "v": -100
+     },
+     {
+      "k": "daoXin",
+      "v": 2
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "当他殉道",
+    "text": "道心 +3，信众 −20",
+    "effects": [
+     {
+      "k": "daoXin",
+      "v": 3
+     },
+     {
+      "k": "followers",
+      "v": -20
+     }
+    ],
+    "delayed": null
+   }
+  ],
+  "defaultOption": 1,
+  "batch": 1
+ },
+ {
+  "id": "G18",
+  "phase": null,
+  "nodes": [
+   2
+  ],
+  "title": "春旱",
+  "kind": "small",
+  "cat": "天时",
+  "when": "补充篇 27.2",
+  "body": "开春一个月没下雨，田里的苗开始发黄。",
+  "advisor": "祭天是安人心，修渠才是保粮。",
+  "advisorPick": 1,
+  "options": [
+   {
+    "label": "祈雨祭天",
+    "text": "钱帛 −300，道心 +5",
+    "effects": [
+     {
+      "k": "coin",
+      "v": -300
+     },
+     {
+      "k": "daoXin",
+      "v": 5
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "修水渠",
+    "text": "木石 −200（本季良田不减产）",
+    "effects": [
+     {
+      "k": "wood",
+      "v": -200
+     }
+    ],
+    "delayed": null
+   }
+  ],
+  "defaultOption": 1,
+  "batch": 1
+ },
+ {
+  "id": "G19",
+  "phase": null,
+  "nodes": [
+   5,
+   6
+  ],
+  "title": "蝗灾消息",
+  "kind": "small",
+  "cat": "天时",
+  "when": "补充篇 27.2",
+  "body": "东边的县传来消息，说蝗虫遮天。",
+  "advisor": "是真是假，派人看过才知道。",
+  "advisorPick": 0,
+  "options": [
+   {
+    "label": "提前抢收",
+    "text": "粮 +300",
+    "effects": [
+     {
+      "k": "grain",
+      "v": 300
+     }
+    ],
+    "delayed": null
+   },
+   {
+    "label": "不信传言",
+    "text": "两旬后蝗灾可能到来",
+    "effects": [],
+    "delayed": {
+     "afterXun": 2,
+     "text": "蝗虫真的来了，粮 −500",
+     "effects": [
+      {
+       "k": "grain",
+       "v": -500
+      }
+     ]
+    }
+   }
+  ],
+  "defaultOption": 1,
+  "batch": 1
+ },
+ {
+  "id": "G20",
+  "phase": null,
+  "nodes": [
+   4
+  ],
+  "title": "大风夜至",
+  "kind": "small",
+  "cat": "天时",
+  "when": "补充篇 27.2",
+  "body": "夜里风刮得门窗直响，旗杆被吹弯了。",
+  "advisor": "夜间风向有变，营在草里最怕火。",
+  "advisorPick": 0,
+  "options": [
+   {
+    "label": "记下来",
+    "text": "长社「夜风」一段，军师的提醒一定是对的",
+    "effects": [],
+    "delayed": null
+   },
+   {
+    "label": "不在意",
+    "text": "无",
+    "effects": [],
+    "delayed": null
+   }
+  ],
+  "defaultOption": 1,
+  "batch": 1
+ }
+]

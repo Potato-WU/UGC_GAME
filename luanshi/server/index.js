@@ -4,7 +4,7 @@
 //   GET|POST /api/state?since=     → 信封（先 tick）
 //   POST /api/command {type,reqId,payload} → 信封（同一 reqId 返回同一结果）
 //   POST /api/quote   {type,payload}       → {ok:true,data}
-// 状态机复用 local/mock/index.js；新增命令在 local/server/*.mjs。
+// 状态机与数据均在 server/ 内；零依赖，不读取前端或 local/mock。
 import http from 'node:http'
 import { command, state, quote, config, reset, commandNames, handlerNames } from './api.js'
 import { CONFIG } from './data/config.js'
@@ -105,7 +105,7 @@ const server = http.createServer(async (req, res) => {
 server.on('clientError', (err, socket) => { try { socket.end('HTTP/1.1 400 Bad Request\r\n\r\n') } catch {} })
 
 server.listen(PORT, HOST, () => {
-  console.log(`[luanshi] server http://${HOST}:${PORT}  pid=${process.pid}  commands=${commandNames().length}  handlers=${handlerNames().length}`)
+  console.log(`[luanshi] server http://${HOST}:${server.address().port}  pid=${process.pid}  commands=${commandNames().length}  handlers=${handlerNames().length}`)
   console.log(`[luanshi] config=${CONFIG.version}`)
 })
 

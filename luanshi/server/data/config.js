@@ -1,417 +1,249 @@
-// 本地演示配置包（不进仓库）：建筑 / 兵种 / 版图 / 郡图 / 起点。
-// 规则来源：docs/乱世问鼎/第一幕策划案.md §22 附表、补充/据点版图设计.md、补充/郡图与出身选址.md
-// 只为本机跑起来服务，数值取整简化，不当验收基线。
+// 第一幕配置包（GET /api/config）。依据前端参考实现迁入，数值来自策划案及建筑数值表。
+import { BUILDINGS, cost as gcost } from './gen_building_table.mjs'
+import { NEW_BUILDINGS, GARDEN, cost as xcost } from './gen_building_table_ext.mjs'
+import EVENTS from './events.json' with { type: 'json' }
 
-const lv = (base, mul, l) => Math.round(base * mul ** (l - 1))
-
-function building(key, name, cat, tier, cost, opt = {}) {
-  const { money = 100, grain = 50, min = 8, hub = false, steward = '', whitelist = 'county' } = cost
+const r10 = v => Math.round(v / 10) * 10
+const KEY = { 渠帅府: 'fu', 太平道坛: 'tan', 太平经堂: 'jingtang', 民居: 'house', 官仓: 'granary', 粥棚: 'porridge', 校场: 'campus', 集市驿站: 'market', 城门: 'gate', 箭楼: 'tower', 铁匠铺: 'smith', 匠作坊: 'craft', 伤兵营: 'hospital' }
+const NODE_NO = { '①': 1, '②': 2, '③': 3, '④': 4 }
+function fromTable(b) {
   const levels = []
   for (let l = 1; l <= 10; l++) {
-    const c = hub ? (l === 1 ? null : { coin: Math.round(400 * 1.25 ** (l - 2)), grain: Math.round(300 * 1.1 ** (l - 2)), wood: Math.round(400 * 1.25 ** (l - 2) * 0.4 / 10) * 10, min: Math.round(30 * 1.25 ** (l - 2)) })
-      : { coin: Math.round(money * 1.2 ** (l - 1) / 10) * 10, grain: Math.round(grain * 1.1 ** (l - 1) / 10) * 10, wood: Math.round(money * 1.2 ** (l - 1) * 0.4 / 10) * 10, min: Math.round(min * 1.25 ** (l - 1)) }
-    levels.push({ level: l, cost: c, effText: opt.eff ? opt.eff(l) : '', milestone: opt.mile && opt.mile.includes(l) })
+    const c = gcost(b, l)
+    levels.push({ lv: l, cost: c ? { coin: r10(c.money), grain: r10(c.grain), wood: r10(c.money * 0.4), min: Math.round(c.min) } : null, effText: b.eff(l), milestone: l % 5 === 0 })
   }
-  return { key, name, cat, tier, hub, steward, whitelist, ...opt, levels }
+  return { key: KEY[b.name], name: b.name, unlockNode: NODE_NO[b.unlock[0]] || 1, maxLevel: 10, levels }
 }
+const simple = (key, name, unlockNode, lv1, effText, extra = {}) => ({ key, name, unlockNode, maxLevel: 1, levels: [{ lv: 1, cost: lv1, effText, milestone: false }], ...extra })
+const scaled = (key, name, unlockNode, base, effFn, maxLevel, extra = {}) => ({ key, name, unlockNode, maxLevel, ...extra,
+  levels: Array.from({ length: maxLevel }, (_, i) => { const l = i + 1; return { lv: l, cost: { coin: r10(base.coin * 1.2 ** i), grain: r10(base.grain * 1.1 ** i), wood: r10(base.coin * 1.2 ** i * 0.4), min: Math.round(base.min * 1.25 ** i) }, effText: effFn(l), milestone: l % 5 === 0 } }) })
 
-const B = [
-  building('fu', '渠帅府', '中枢', 0, { money: 400, grain: 300, min: 30, hub: true },
-    { eff: l => `其他建筑上限 ${l} 级，信众容量 +${l * 500}，工匠队 ${l >= 10 ? 3 : l >= 5 ? 2 : 1} 支，名册 ${3 + l} 人`, mile: [5, 10] }),
-  building('tan', '太平道坛', '信仰', 2, { money: 200, grain: 100, min: 10 },
-    { steward: '教化', eff: l => `信众 +${Math.round(60 * 1.2 ** (l - 1) / 10) * 10}/旬${l === 5 ? '；可组建黄巾力士' : ''}`, mile: [5, 10] }),
-  building('jingtang', '太平经堂', '信仰', 2, { money: 180, grain: 80, min: 8 },
-    { steward: '教化', eff: l => `布道效果 +${Math.round(20 * 1.2 ** (l - 1))}%`, mile: [5] }),
-  building('house', '民居', '住人', 1, { money: 100, grain: 50, min: 5 },
-    { eff: l => `信众容量 +${Math.round(500 * 1.2 ** (l - 1) / 10) * 10}`, mile: [5] }),
-  building('shelter', '流民棚', '住人', 1, { money: 40, grain: 0, min: 3 },
-    { eff: () => '信众容量 +800，道心 −1/旬（不可升级）', maxLevel: 1 }),
-  building('granary', '官仓', '仓储', 1, { money: 150, grain: 0, min: 8 },
-    { steward: '理财', eff: l => `粮草上限 +${Math.round(4000 * 1.2 ** (l - 1) / 10) * 10}`, mile: [5] }),
-  building('porridge', '粥棚', '民生', 1, { money: 120, grain: 100, min: 6 },
-    { steward: '教化', eff: l => `耗粮 ${Math.round(150 * 1.2 ** (l - 1))}/旬，道心 +${(3 * 1.2 ** (l - 1)).toFixed(1)}，流民 +${Math.round(100 * 1.2 ** (l - 1))}` }),
-  building('campus', '校场', '军事', 3, { money: 220, grain: 150, min: 10 },
-    { steward: '练兵', eff: l => `征兵 ${Math.round(80 * 1.2 ** (l - 1))}/旬，训练槽 ${1 + Math.floor((l - 1) / 3)} × ${100 + 20 * l}，操练上限 ${Math.floor((l + 1) / 2)} 级`, mile: [5, 10] }),
-  building('market', '集市驿站', '生产', 2, { money: 100, grain: 60, min: 8 },
-    { steward: '商贾', eff: l => `钱帛 +${Math.round(150 * 1.2 ** (l - 1) / 10) * 10}/旬，侦察 +${10 + 2 * (l - 1)}%`, mile: [5, 10] }),
-  building('gate', '城门', '防御', 3, { money: 300, grain: 200, min: 15 },
-    { eff: l => `城防 +${Math.round(300 * 1.2 ** (l - 1) / 10) * 10}`, mile: [5] }),
-  building('tower', '箭楼', '防御', 3, { money: 250, grain: 100, min: 12 },
-    { eff: l => `城防 +${Math.round(150 * 1.2 ** (l - 1) / 10) * 10}，守城 +${10 + 2 * (l - 1)}%` }),
-  building('smith', '铁匠铺', '生产', 3, { money: 300, grain: 100, min: 15 },
-    { steward: '冶铁', eff: l => `兵器 ${Math.round(30 * 1.2 ** (l - 1) / 10) * 10}/旬${l >= 5 ? `；甲 ${Math.round(5 * 1.2 ** (l - 5))}/旬` : ''}`, mile: [5] }),
-  building('craft', '匠作坊', '生产', 3, { money: 260, grain: 100, min: 12 },
-    { steward: '军械', eff: l => `弓 ${Math.round(20 * 1.2 ** (l - 1) / 10) * 10}/旬${l >= 7 ? '；弩 3/旬' : ''}`, mile: [5] }),
-  building('hospital', '伤兵营', '军事', 3, { money: 200, grain: 150, min: 10 },
-    { steward: '医药', eff: l => `战后救回伤兵 ${30 + 4 * (l - 1)}%`, mile: [10] }),
-  building('hidepit', '藏兵窖', '军事', 1, { money: 120, grain: 60, min: 8 },
-    { whitelist: 'chapel', eff: l => `编伍上限 ${Math.round(200 * 1.2 ** (l - 1))} 人`, maxLevel: 3 }),
-  building('chapel', '道堂', '中枢', 0, { money: 200, grain: 150, min: 20, hub: true },
-    { whitelist: 'chapel', eff: l => `积累期中枢，其他建筑上限 ${l} 级`, maxLevel: 3 }),
-  building('farm', '良田', '农业', 1, { money: 120, grain: 0, min: 5 },
-    { whitelist: 'outer', steward: '农事', eff: () => '按农时收获（粟 2,400/块/季），平时菜园 +40/旬', maxLevel: 1 }),
-  building('caiyuan', '菜园', '农业', 1, { money: 80, grain: 0, min: 4 },
-    { whitelist: 'outer', steward: '农事', eff: () => '每旬 +40 粮，不占农时', maxLevel: 3 }),
-  building('bitang', '陂塘', '农业', 2, { money: 200, grain: 100, min: 12 },
-    { whitelist: 'outer', steward: '水利', eff: () => '相邻田可种稻；旱灾影响 −50%', maxLevel: 2 }),
-  building('shanzhai', '山寨', '防御', 3, { money: 300, grain: 200, min: 15 },
-    { steward: '营造', eff: l => `城破时被抢粮 −${10 + 4 * (l - 1)}%，被烧里信众伤亡 −${10 + 5 * (l - 1)}%`, mile: [5, 10] }),
-  building('wuku', '武库', '军事', 3, { money: 260, grain: 120, min: 12 },
-    { steward: '军械', eff: l => `兵器/弩产出 +${Math.round(15 * 1.2 ** (l - 1))}%` }),
-  building('fuku', '府库', '仓储', 2, { money: 180, grain: 60, min: 10 },
-    { steward: '理财', eff: l => `钱帛上限 +${Math.round(2000 * 1.2 ** (l - 1) / 10) * 10}` }),
-  building('keshe', '客舍', '生产', 2, { money: 160, grain: 80, min: 10 },
-    { steward: '商贾', eff: l => `人才投奔 +${10 * l}%，钱帛 +${Math.round(60 * 1.2 ** (l - 1))}/旬` }),
-  building('fengsui', '烽燧', '防御', 2, { money: 120, grain: 60, min: 10 },
-    { eff: () => '提前一旬发现官军动向', maxLevel: 2 }),
-  building('jianghu', '匠户营', '生产', 3, { money: 240, grain: 120, min: 12 },
-    { steward: '营造', eff: l => `建造工期 −${Math.round(5 * 1.2 ** (l - 1))}%` }),
-  building('jiufang', '酒坊', '生产', 2, { money: 180, grain: 100, min: 10 },
-    { steward: '酿酒', eff: l => `酒 ${Math.round(6 * 1.2 ** (l - 1))} 坛/旬（犒军、宴请）` }),
-].map(b => {
-  if (b.maxLevel) b.levels = b.levels.slice(0, b.maxLevel)
-  return b
-})
-
-export const BUILDINGS = B
+export const BUILD = [
+  ...BUILDINGS.map(fromTable),
+  simple('farm', '良田', 1, { coin: 120, grain: 0, wood: 0, min: 5 }, '每块每旬按农时产粮：春 60、夏 120、秋 240、冬 0', { outer: true, maxCount: 10 }),
+  simple('shelter', '流民棚', 2, { coin: 80, grain: 40, wood: 30, min: 5 }, '信众容量 +800，每旬道心 −1', { maxCount: 3 }),
+  scaled('hidepit', '藏兵窖', 0, { coin: 120, grain: 60, min: 8 }, l => `编伍上限 ${Math.round(200 * 1.2 ** (l - 1))} 人，可藏兵器`, 3, { accumOnly: true }),
+  { key: 'chapel', name: '道堂', unlockNode: 0, maxLevel: 3, accumOnly: true, hub: true, levels: [
+    { lv: 1, cost: null, effText: '积累期中枢：其他建筑上限 1 级，信众容量 +500', milestone: false },
+    { lv: 2, cost: { coin: 200, grain: 150, wood: 80, min: 20 }, effText: '其他建筑上限 2 级，信众容量 +1,000', milestone: false },
+    { lv: 3, cost: { coin: 250, grain: 170, wood: 100, min: 25 }, effText: '其他建筑上限 3 级，信众容量 +1,500；起事时转为渠帅府 3 级', milestone: false }] },
+]
+BUILD.find(b => b.key === 'fu').hub = true
+// 补充篇第二十三节：新增建筑（1–10 级按 gen_building_table_ext.mjs）
+const EXT_NODE = { '①': 1, '②': 2, '③': 3, '第二幕': 8 }
+for (const b of NEW_BUILDINGS) BUILD.push({ key: b.key, name: b.name, unlockNode: EXT_NODE[b.unlock.startsWith('第二幕') ? '第二幕' : b.unlock[0]], maxLevel: 10,
+  levels: Array.from({ length: 10 }, (_, i) => { const l = i + 1, c = xcost(b, l); return { lv: l, cost: { coin: r10(c.money), grain: r10(c.grain), wood: r10(c.money * 0.4), min: Math.round(c.min) }, effText: b.eff(l), milestone: l % 5 === 0 } }) })
+BUILD.push(simple('caiyuan', '菜园', 0, { coin: GARDEN.coin, grain: 0, wood: GARDEN.wood, min: GARDEN.min }, '粮 +40 / 旬（冬季 +20）', { outer: true, maxCount: GARDEN.maxCount }))
+// 品阶 / 分类 / 管事特长 / 牵连（补充篇 23.2、23.4、23.6）
+const META = {
+  chapel: [0, '中枢', '理政', '积累期的上限；起事时转为渠帅府'],
+  fu: [0, '中枢', '理政', '建筑上限 · 工匠队 · 人才名册 3 + 等级 · 部队数 1 + 等级 ÷ 3'],
+  house: [1, '住人', '', '信众容量 → 兵员上限（信众与兵员合计的一半）'],
+  shelter: [1, '住人', '', '临时信众容量，每旬道心 −1'],
+  farm: [1, '农业', '农事', '粮 → 全军口粮'],
+  caiyuan: [1, '农业', '农事', '粮 → 全军口粮'],
+  porridge: [1, '民生', '理政', '道心 → 黄巾士气 ×（0.6 + 0.8 × 道心 ÷ 100）'],
+  hidepit: [1, '军事', '', '积累期编伍 → 起事时变成道众（一阶兵）'],
+  tan: [2, '信仰', '教化', '道心 → 士气；5 级黄巾力士（三阶兵）、7 级符水死士（精锐营）'],
+  jingtang: [2, '信仰', '教化', '布道外派人数；经堂管事教化成长 +1 / 旬'],
+  granary: [2, '仓储', '理财', '粮草上限 → 出征带粮'],
+  market: [2, '生产', '商贾', '钱帛；侦察准确度 → 敌军估计更准；3 级雇工、5 级黑市铁'],
+  campus: [2, '军事', '练兵', '二阶兵训练；5 级弩手、7 级甲士；操练系数；教头练老练度'],
+  keshe: [2, '人才', '游说', '投奔名单星级与人数 · 劝降 · 10 级名册 +2'],
+  bitang: [2, '农业', '水利', '良田增产 · 5 级春旱不减产'],
+  smith: [3, '生产', '冶铁', '兵器 → 刀盾、矛戟、黄巾力士；5 级起甲 → 甲士'],
+  craft: [3, '生产', '军械', '弓 → 弓手；7 级弩 → 弩手；5 级云梯冲车 → 攻城'],
+  hospital: [3, '军事', '医药', '战后救回伤兵；10 级保留老练度'],
+  tower: [3, '防御', '守城', '城防 + 守城战力 → 守城地利'],
+  fuku: [3, '仓储', '理财', '俸禄打折 · 供奉加成 · 欠俸垫付 → 人才忠诚'],
+  jiufang: [3, '生产', '酿酒', '酒 → 犒军（军纪、道心）· 宴请（忠诚、劝降）'],
+  jianghu: [3, '人才', '营造', '全据点工期 · 城防恢复 · 5 级工匠队 +1'],
+  shanzhai: [3, '防御', '守城', '城破时的退路：少丢粮、少死人 · 5 级只烧 1 个里 · 10 级屯粮'],
+  fengsui: [3, '防御', '斥候', '侦察准确度 · 军师准确率 → 临阵抉择 · 讨伐预警'],
+  gate: [4, '防御', '守城', '城防 → 守城地利 1 + 0.5 × 城防 ÷（城防 + 1,000）'],
+  wuku: [4, '仓储', '军械', '甲士（四阶兵）的前提 · 装备回收 · 5 级弩手甲士战力 +5%'],
+  majiu: [4, '军事', '骑术', '骑兵（四阶兵，第二幕）'],
+}
+for (const b of BUILD) { const m = META[b.key]; if (m) Object.assign(b, { tier: m[0], cat: m[1], steward: m[2], links: m[3] }) }
+export const BUILDING_TIERS = [
+  { tier: 0, name: '中枢', star: 2, text: '全据点的上限，不入阶' },
+  { tier: 1, name: '一阶 · 草舍', star: 1, text: '乡里就能搭的土木小屋', unit: '一阶兵（道众）' },
+  { tier: 2, name: '二阶 · 屋宇', star: 1, text: '县城里寻常的官私房屋', unit: '二阶兵（刀盾、矛戟、弓手）' },
+  { tier: 3, name: '三阶 · 工署', star: 2, text: '要专门的匠人和原料才运转得起来', unit: '三阶兵（弩手、黄巾力士）' },
+  { tier: 4, name: '四阶 · 重器', star: 3, text: '一县兵甲和城防的命脉', unit: '四阶兵（甲士；骑兵在第二幕）' },
+]
+export const REGULATION = [[1, '草创'], [5, '初成'], [10, '完备'], [15, '壮阔'], [20, '雄踞']]
+// 积累期道堂里能建的
+export const CHAPEL_WHITELIST = ['tan', 'house', 'farm', 'caiyuan', 'hidepit']
+export const COUNTY_WHITELIST = ['tan', 'jingtang', 'house', 'shelter', 'granary', 'porridge', 'campus', 'market', 'keshe', 'bitang', 'fuku', 'wuku', 'jianghu', 'gate', 'tower', 'fengsui', 'shanzhai', 'smith', 'craft', 'jiufang', 'hospital', 'majiu', 'farm', 'caiyuan']
 
 export const UNITS = [
-  { key: 'daozhong', name: '道众', tier: 1, base: 30, grain: 50 },
-  { key: 'daodun', name: '刀盾步卒', tier: 2, base: 60, grain: 60 },
-  { key: 'maoji', name: '矛戟手', tier: 2, base: 55, grain: 60 },
-  { key: 'gong', name: '弓手', tier: 2, base: 50, grain: 60 },
-  { key: 'nu', name: '弩手', tier: 3, base: 75, grain: 60 },
-  { key: 'jiashi', name: '甲士', tier: 4, base: 100, grain: 80 },
-  { key: 'lishi', name: '黄巾力士', tier: 3, base: 70, grain: 70 },
+  { key: 'daozhong', name: '道众', tier: 1, base: 30, ration: 40, from: null },
+  { key: 'daodun', name: '刀盾步卒', tier: 2, base: 60, ration: 60, from: ['daozhong'], cost: { weapon: 100, coin: 50 }, trainXun: 1, campus: 1 },
+  { key: 'maoji', name: '矛戟手', tier: 2, base: 60, ration: 60, from: ['daozhong'], cost: { weapon: 100, coin: 50 }, trainXun: 1, campus: 1 },
+  { key: 'gong', name: '弓手', tier: 2, base: 55, ration: 60, from: ['daozhong'], cost: { bow: 100, coin: 50 }, trainXun: 1, campus: 1 },
+  { key: 'nu', name: '弩手', tier: 3, base: 75, ration: 70, from: ['daozhong', 'gong'], cost: { crossbow: 100, coin: 80 }, trainXun: 2, campus: 5 },
+  { key: 'jiashi', name: '甲士', tier: 4, base: 90, ration: 100, from: ['daodun', 'maoji'], cost: { armor: 100, coin: 120 }, trainXun: 3, campus: 7, veteranOnly: true, wuku: 1 },
+  { key: 'lishi', name: '黄巾力士', tier: 3, base: 70, ration: 60, from: ['daozhong'], cost: { weapon: 100, grain: 200 }, trainXun: 1, tan: 5, daoXin: 70 },
 ]
+export const SCALE = [[300, '小股'], [1000, '一曲'], [3000, '一部'], [8000, '一军'], [Infinity, '大军']]
+export const QUALITY = [[1.5, '乌合之众'], [2.5, '寻常之师'], [3.5, '劲旅'], [Infinity, '精兵']]
 
-export const DEFENSE_PLANS = [
-  { key: 'closed', name: '闭门坚守', text: '四门闭死，凭城防硬耗。城防 +20%，粮草消耗 +20%。' },
-  { key: 'sortie', name: '出城迎击', text: '留一半守门，另一半出城野战。赢了多缴获，输了城防空虚。' },
-  { key: 'inner', name: '弃外保内', text: '外里与田都不要了，兵收进县寺。里民伤亡少，粮产减半。' },
-  { key: 'tribute', name: '屈膝纳贡', text: '送钱帛换一个旬的安生。追剿压力 −25，威望 −8。' },
+// 第一幕人物池（策划案第十五节）+ 投奔用的普通人
+export const TALENTS = [
+  { ref: 'shusheng', name: '乡里书生', star: 2, stats: [30, 20, 52, 48, 40], traits: [['谋略', 40, 50], ['理政', 35, 50]], skills: [], character: ['自信'], faith: 70, por: 'a1', fame: '虚构人物。自信而见识少：汇报时偶尔把把握度说高。', advisorAcc: 60, origin: 'start' },
+  { ref: 'dizi', name: '太平道弟子', star: 2, stats: [48, 52, 36, 30, 46], traits: [['统兵', 42, 50], ['布道', 45, 50]], skills: [{ name: '虔信', type: '人心', min: 20, max: 40, text: '道心下降速度 −20% 到 −40%' , trigger: '经营（每旬生效）', cost: '无冷却' }], character: ['虔诚'], faith: 100, por: 'a2', fame: '虚构人物。信仰 100，带兵一般。', origin: 'start' },
+  { ref: 'xiancheng', name: '被俘的县丞', star: 3, stats: [40, 30, 66, 72, 44], traits: [['理政', 62, 70], ['侦察', 48, 70]], skills: [{ name: '熟悉吏事', type: '治理', min: 10, max: 20, text: '征粮、收税 +10% 到 +20%' , trigger: '经营（征粮、收税时）', cost: '无冷却；忠诚低于 40 时暗通官府' }], character: ['两面'], faith: 20, por: 'a3', fame: '虚构人物。① 处置县令时选「留用」可得。忠诚低时会暗通官府。', advisorAcc: 85, origin: 'n1' },
+  { ref: 'jijiu', name: '老祭酒', star: 3, stats: [44, 30, 58, 50, 70], traits: [['布道', 66, 70], ['医术', 50, 70]], skills: [{ name: '主坛', type: '人心', min: 10, max: 20, text: '祭天效果 +10% 到 +20%' , trigger: '事件（祭天时）', cost: '无冷却；报喜不报忧，汇报太平道坏消息时会粉饰' }], character: ['狂信'], faith: 100, por: 'a4', fame: '虚构人物。太平道坛升到 2 级后来投。报喜不报忧。', advisorAcc: 75, origin: 'tan2' },
+  { ref: 'zhoucang', name: '周仓', star: 4, stats: [60, 86, 30, 20, 60], traits: [['武艺', 80, 85], ['统兵', 55, 85]], skills: [{ name: '扛刀随主', type: '战阵', min: 30, max: 60, text: '主将阵亡率 −30% 到 −60%' , trigger: '野战、攻城、守城（随主将出阵）', cost: '无冷却；只对他认定的主公生效' }], character: ['只服强者'], faith: 60, por: 't1', fame: '演义人物：《三国演义》写他是关羽的扛刀将，正史无此人。③ 前后传闻：兵员 ≥ 1,500 且打赢一仗。', yanyi: true, origin: 'n3' },
+  { ref: 'peiyuanshao', name: '裴元绍', star: 3, stats: [50, 70, 20, 10, 40], traits: [['武艺', 62, 70], ['山路', 60, 70]], skills: [{ name: '熟知山路', type: '谋略', min: 1, max: 2, text: '山地行军每旬多走 1 到 2 格' , trigger: '经营（山地行军）', cost: '无冷却；行军路上 20% 劫掠，压力 +3' }], character: ['贪'], faith: 40, por: 't2', fame: '演义人物：《三国演义》第二十八回的山寨头目。⑤ 传闻：选了「弃城入山」或威望 ≥ 250。', yanyi: true, origin: 'n5' },
+  { ref: 'taihang', name: '太行余部头目', star: 3, stats: [62, 66, 44, 30, 62], traits: [['统兵', 58, 70], ['山路', 55, 70]], skills: [{ name: '聚众太行', type: '人心', min: 20, max: 40, text: '山寨招募寨众 +20% 到 +40%' , trigger: '经营（山地招募）', cost: '无冷却' }], character: ['豪勇'], faith: 60, por: 'a5', fame: '虚构人物。⑥ 派兵救广宗后结识，不加入，是「投黑山」线的引路人。', ally: true, origin: 'n6' },
 ]
+export const RANDOM_NAMES = ['王大', '李二郎', '赵石头', '孙小乙', '钱铁', '周黑', '吴老三', '郑书', '冯匠', '陈医', '褚狗儿', '卫樵', '蒋七', '沈郎中', '韩猎户', '杨铁匠', '朱木匠', '秦巫', '许货郎', '何屠']
+export const TRAIT_POOL = ['农事', '营造', '冶铁', '军械', '医药', '武艺', '统兵', '游说', '侦察', '布道', '理政', '剑术']
+export const CRAFT_TRAITS = ['冶铁', '军械', '营造', '医药', '酿酒']
+export const FEE = { 1: 30, 2: 80, 3: 200, 4: 500 }
+export const SALARY = { 1: 5, 2: 10, 3: 20, 4: 35, 5: 60 }
+export const STAR_ODDS = [[100, [60, 35, 5, 0]], [300, [40, 45, 13, 2]], [Infinity, [25, 45, 23, 7]]]
 
-export const ORIGINS = [
-  { key: 'taiping', name: '太平道起事', art: 0, playable: true, text: '在乡里设道堂暗中传教，二月揭竿而起，攻占县城。' },
-  { key: 'luocao', name: '落草为寇', art: 1, playable: false, text: '逃户、亡命徒入山结寨，靠劫掠山下村镇过日子。' },
-  { key: 'liumin', name: '流民起义', art: 2, playable: false, text: '灾荒饥民聚众求食，边走边抢，没有固定据点。' },
-  { key: 'xiangmin', name: '乡民起义', art: 3, playable: false, text: '一乡百姓抗租抗役，杀乡吏、占乡亭，只求保乡。' },
-  { key: 'guanchen', name: '朝廷官臣', art: 4, playable: false, text: '奉诏任一县县令，守土讨贼，对上交差对下安民。' },
-  { key: 'haoqiang', name: '豪强领主', art: 5, playable: false, text: '宗族豪强带部曲、宾客结坞自保，可趁乱兼并邻里。' },
-]
-
-export const START_SITES = [
-  { key: 'xiakou', name: '夏路口', at: [30, 46], near: '宛城东北 · 夏路上第一座县城', star: 2,
-    blurb: '夏路东西穿城，商队多、钱多，也是官军南下的第一站。',
-    pros: ['集市钱帛 ×1.25', '去长社路近'], cons: ['追剿压力 ×1.2', '东门来敌'] },
-  { key: 'yushui', name: '淯水畔', at: [34, 38], near: '宛城正北四十里 · 城东临淯水', star: 2,
-    blurb: '背靠伏牛余脉，城东临淯水，田好、流民多。',
-    pros: ['田产 ×1.15', '流民投奔 ×1.2'], cons: ['宛城有事一定找你', '官军从三鸦路直扑城北'] },
-  { key: 'funiu', name: '伏牛山口', at: [26, 54], near: '三鸦路钻进伏牛山的山口', star: 3,
-    blurb: '三面是山，只有城南一片河谷，难攻也难富。',
-    pros: ['守城地利 ×1.2', '追剿压力 ×0.8', '每旬木石 +60'], cons: ['田产 ×0.8', '集市 ×0.8', '流民 ×0.7'] },
-]
-
-// ---------------- 版图生成（112 × 112，城 48 × 48 在 (30,24)） ----------------
-// 地形码：g 草 / d 土 / r 路 / l 小路 / f 田 / p 水田 / t 梯田 / w 水 / c 水渠 / h 岗 / k 山
-function makeLayout(site) {
-  const n = 112, city = { i: 30, j: 24, w: 48, h: 48 }
-  const terrain = Array.from({ length: n }, () => Array(n).fill('g'))
-  const heightV = Array.from({ length: n + 1 }, () => Array(n + 1).fill(0))
-  const set = (x, y, c) => { if (x >= 0 && y >= 0 && x < n && y < n) terrain[y][x] = c }
-  const hill = (x0, y0, w, h, c) => { for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) set(x, y, c) }
-  const river = site === 'yushui' ? { side: 'e', x: 96, w: 8 } : site === 'funiu' ? { side: 's', y: 100, w: 6 } : { side: 's', y: 104, w: 5 }
-
-  // 山（北、西）
-  if (site !== 'xiakou') { hill(0, 0, 112, 10, 'k'); hill(0, 0, 12, 112, 'k') } else { hill(0, 0, 112, 7, 'h') }
-  if (site === 'funiu') { hill(0, 88, 112, 12, 'k'); hill(88, 0, 24, 60, 'k') }
-  // 河（东或南）
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-    if (river.side === 'e' && x >= river.x && x < river.x + river.w) set(x, y, 'w')
-    if (river.side === 's' && y >= river.y && y < river.y + river.w) set(x, y, 'w')
-  }
-  // 护城壕
-  for (let x = city.i - 2; x < city.i + city.w + 2; x++) { set(x, city.j - 2, 'w'); set(x, city.j + city.h + 1, 'w') }
-  for (let y = city.j - 2; y < city.j + city.h + 2; y++) { set(city.i - 2, y, 'w'); set(city.i + city.w + 1, y, 'w') }
-  // 城内地面 + 十字大街
-  for (let y = city.j; y < city.j + city.h; y++) for (let x = city.i; x < city.i + city.w; x++) set(x, y, 'g')
-  for (let y = city.j + 20; y < city.j + 28; y++) for (let x = city.i + 20; x < city.i + 28; x++) set(x, y, 'd')
-  const cx = city.i + 24, cy = city.j + 24
-  for (let x = city.i; x < city.i + city.w; x++) { set(x, cy, 'r'); set(x, cy + 1, 'r') }
-  for (let y = city.j; y < city.j + city.h; y++) { set(cx, y, 'r'); set(cx + 1, y, 'r') }
-  // 四门出去的路
-  for (let x = 0; x < city.i; x++) set(x, cy, 'l')
-  for (let x = city.i + city.w; x < n; x++) set(x, cy, 'r')
-  for (let y = 0; y < city.j; y++) set(cx, y, 'l')
-  for (let y = city.j + city.h; y < n; y++) set(cx, y, 'r')
-  // 城内巷
-  for (let k = 1; k <= 3; k++) {
-    const gx = city.i + k * 12, gy = city.j + k * 12
-    for (let y = city.j; y < city.j + city.h; y++) if (Math.abs(y - cy) > 2) set(gx, y, 'l')
-    for (let x = city.i; x < city.i + city.w; x++) if (Math.abs(x - cx) > 2) set(x, gy, 'l')
-  }
-  // 城外田与水田
-  const fieldSides = site === 'xiakou' ? ['n', 'w'] : site === 'yushui' ? ['s', 'e'] : ['s']
-  for (const side of fieldSides) {
-    const ranges = side === 'n' ? [10, 22] : side === 's' ? [city.j + city.h + 12, city.j + city.h + 26] : side === 'w' ? [8, city.i - 8] : [city.i + city.w + 8, 92]
-    for (let y = side === 'n' || side === 's' ? ranges[0] : 30; y < (side === 'n' || side === 's' ? ranges[1] : 92); y++)
-      for (let x = side === 'w' || side === 'e' ? ranges[0] : 20; x < (side === 'w' || side === 'e' ? ranges[1] : 92); x++) {
-        if (terrain[y][x] !== 'g') continue
-        set(x, y, site === 'funiu' ? 't' : site === 'xiakou' ? 'f' : 'p')
-      }
-  }
-  // 高度：山 100–170（约 ÷4 像素），岗 25，其余 0
-  for (let y = 0; y <= n; y++) for (let x = 0; x <= n; x++) {
-    const c = terrain[Math.min(n - 1, y)][Math.min(n - 1, x)]
-    heightV[y][x] = c === 'k' ? 120 + ((x * 7 + y * 13) % 50) : c === 'h' ? 26 : 0
-  }
-  // 地基：城内 24 + 近郊 19 + 14 块田
-  const plots = []
-  const addPlot = (id, i, j, size, key, zone, extra = {}) => plots.push({ id, i, j, size, key, zone, state: key ? 'built' : 'empty', level: key ? 1 : 0, stewardId: null, locked: 0, ...extra })
-  const P = (i, j, s, k, z, e) => addPlot(`p${i}x${j}`, i, j, s, k, z, e)
-  // 县寺区（西北 20×20）
-  P(city.i + 4, city.j + 4, 6, 'fu', 'county')
-  P(city.i + 12, city.j + 3, 4, 'wuku', 'county', { locked: 3 })
-  P(city.i + 12, city.j + 8, 4, 'fuku', 'county', { locked: 2 })
-  P(city.i + 4, city.j + 12, 3, 'hospital', 'county', { locked: 4 })
-  P(city.i + 12, city.j + 13, 2, 'keshe', 'county')
-  // 仓区（东北北半）
-  P(city.i + 30, city.j + 3, 4, 'granary', 'county')
-  P(city.i + 38, city.j + 3, 3, 'porridge', 'county', { locked: 2 })
-  P(city.i + 30, city.j + 9, 4, 'smith', 'county', { locked: 3 })
-  // 坛与经堂（东北南半）
-  P(city.i + 30, city.j + 15, 4, 'tan', 'county')
-  P(city.i + 38, city.j + 15, 3, 'jingtang', 'county')
-  // 市（西南）
-  P(city.i + 3, city.j + 30, 3, 'market', 'county')
-  P(city.i + 8, city.j + 30, 2, 'jiufang', 'county', { locked: 2 })
-  // 里（八个）
-  const wardNames = ['东安里', '宜春里', '平乐里', '长寿里', '安定里', '高里', '中里', '南里']
-  const wards = wardNames.map((name, k) => {
-    const wi = city.i + 26 + (k % 2) * 12, wj = city.j + 28 + Math.floor(k / 2) * 9
-    P(wi, wj, 2, k < 2 ? 'house' : null, `ward${k + 1}`, { ward: `w${k + 1}`, locked: k < 2 ? 0 : 1 })
-    return { id: `w${k + 1}`, name, i: wi - 2, j: wj - 2, w: 10, h: 8, state: k < 2 ? 'pacified' : 'unpacified' }
-  })
-  // 八里各补一座民居（让城里看起来有人住；后四座留空给人自己建）
-  for (let k = 0; k < 8; k++) {
-    const wi = city.i + 26 + (k % 2) * 12, wj = city.j + 28 + Math.floor(k / 2) * 9
-    addPlot(`ward${k + 1}b`, wi + 3, wj + 4, 2, k < 4 ? 'house' : null, 'county', { ward: `w${k + 1}`, locked: 0 })
-  }  // 城门 / 角楼（虚拟地基，不占画布）
-  P(cx, city.j, 1, 'gate', 'county', { virtual: true })
-  P(city.i, cy, 1, 'tower', 'county', { virtual: true })
-  // 近郊：东郊营区
-  P(city.i + city.w + 6, city.j + 18, 8, 'campus', 'county', { locked: 2 })
-  P(city.i + city.w + 6, city.j + 30, 4, 'jianghu', 'county', { locked: 3 })
-  // 西郊工坊区
-  P(city.i - 16, city.j + 16, 4, 'craft', 'county', { locked: 3 })
-  P(city.i - 16, city.j + 24, 4, 'bitang', 'county', { locked: 3 })
-  // 南门外流民区
-  P(cx - 8, city.j + city.h + 6, 2, 'shelter', 'county', { locked: 2 })
-  P(cx + 4, city.j + city.h + 6, 3, 'shanzhai', 'county', { locked: 3 })
-  // 北岗烽燧
-  P(cx + 10, city.j - 8, 2, 'fengsui', 'county', { locked: 3 })
-  // 城外田 14 块（size 1）
-  for (let k = 0; k < 14; k++) {
-    const i = 12 + (k % 7) * 3, j = city.j + city.h + 14 + Math.floor(k / 7) * 4
-    P(i, j, 1, k < 10 ? 'farm' : 'caiyuan', 'field')
-  }
-  const fields = plots.filter(p => p.zone === 'field')
-  const zoneNames = ['县寺区', '仓区', '坛与经堂', '市', '里', '东郊营区', '西郊工坊区', '南门外', '北岗', '田']
-
-  return {
-    key: `county_${site}`, site, n, city, plotSize: 1, terrain, heightV, wards, plots, fields,
-    gates: [
-      { i: cx, j: city.j, dir: 'n' }, { i: cx, j: city.j + city.h, dir: 's' },
-      { i: city.i, j: cy, dir: 'w' }, { i: city.i + city.w, j: cy, dir: 'e' },
-    ],
-    corners: [{ i: city.i, j: city.j }, { i: city.i + city.w, j: city.j }, { i: city.i, j: city.j + city.h }, { i: city.i + city.w, j: city.j + city.h }],
-    bridges: [{ i: cx, j: city.j - 2, dir: 'ns', big: true }, { i: cx, j: city.j + city.h + 1, dir: 'ns', big: true }, { i: city.i - 2, j: cy, dir: 'ew', big: true }, { i: city.i + city.w + 1, j: cy, dir: 'ew', big: true }],
-    camera: { i: cx + 1, j: cy + 1 },
-    zoneNames,
-    farRange: site === 'funiu' ? [{ from: 290, span: 70, km: 5, kind: 'high' }, { from: 200, span: 40, km: 12, kind: 'low' }]
-      : site === 'yushui' ? [{ from: 300, span: 50, km: 10, kind: 'high' }] : [],
-    away: { name: site === 'xiakou' ? '长社' : '宛城' },
-  }
-}
-
-const chapelLayout = (site) => {
-  const n = 48
-  const terrain = Array.from({ length: n }, () => Array(n).fill('g'))
-  const heightV = Array.from({ length: n + 1 }, () => Array(n + 1).fill(0))
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (y > 40) terrain[y][x] = 'w'
-  for (let x = 0; x < n; x++) terrain[24][x] = 'l'
-  for (let y = 0; y < 41; y++) terrain[y][16] = 'l'
-  const plots = []
-  const add = (i, j, s, key, zone, extra = {}) => plots.push({ id: `c${i}x${j}`, i, j, size: s, key, zone, state: key ? 'built' : 'empty', level: key ? 1 : 0, stewardId: null, locked: 0, ...extra })
-  add(10, 8, 4, 'chapel', 'chapel')
-  add(20, 10, 3, 'tan', 'chapel')
-  add(26, 16, 2, null, 'chapel')
-  add(10, 18, 2, 'house', 'chapel')
-  add(18, 22, 2, 'hidepit', 'chapel')
-  add(30, 8, 2, null, 'chapel')
-  add(6, 30, 1, 'farm', 'field')
-  add(12, 30, 1, 'farm', 'field')
-  add(18, 32, 1, 'caiyuan', 'field')
-  return { key: `chapel_${site}`, site, n, city: { i: 6, j: 6, w: 0, h: 0 }, camera: { i: 12, j: 10 }, terrain, heightV, wards: [], plots, fields: plots.filter(p => p.zone === 'field').map(p => p.id), gates: [], zoneNames: ['道堂', '田'], farRange: 0 }
-}
-
-export const LAYOUTS = {
-  county_xiakou: makeLayout('xiakou'),
-  county_yushui: makeLayout('yushui'),
-  county_funiu: makeLayout('funiu'),
-  chapel_xiakou: chapelLayout('xiakou'),
-  chapel_yushui: chapelLayout('yushui'),
-  chapel_funiu: chapelLayout('funiu'),
-}
-
-// ---------------- 郡图（0–100 地理投影，南阳北部—颍川） ----------------
-export const COUNTY_MAP = {
-  note: '中平元年 · 南阳北部—颍川',
-  mountains: [
-    { name: '伏牛山', kind: 'high', label: [16, 22], poly: [[0, 0], [40, 0], [34, 20], [20, 34], [0, 30]] },
-    { name: '伏牛余脉', kind: 'low', label: [10, 52], poly: [[0, 40], [18, 38], [22, 62], [10, 78], [0, 66]] },
-    { name: '桐柏山', kind: 'low', label: [60, 78], poly: [[44, 64], [70, 58], [76, 80], [52, 92]] },
-  ],
-  rivers: [
-    { name: '淯水', pts: [[88, 4], [86, 22], [90, 40], [82, 58], [86, 76], [78, 96]] },
-    { name: '滍水', pts: [[44, 2], [48, 20], [42, 38], [46, 56], [40, 74], [44, 96]] },
-    { name: '颍水', pts: [[72, 6], [68, 24], [76, 38], [70, 54], [74, 70], [68, 92]] },
-  ],
-  roads: [
-    { main: true, pts: [[18, 52], [30, 46], [40, 40], [50, 34], [58, 26], [66, 16], [76, 8]] },
-    { main: false, pts: [[18, 52], [14, 60], [10, 68], [8, 76]] },
-  ],
-  towns: [
-    { at: [18, 52], name: '宛城', big: true }, { at: [50, 34], name: '堵阳' }, { at: [58, 26], name: '叶县' },
-    { at: [66, 16], name: '昆阳' }, { at: [76, 8], name: '长社', big: true }, { at: [12, 62], name: '西鄂' },
-    { at: [10, 72], name: '雉县' }, { at: [34, 62], name: '新野' },
-  ],
-  passes: [{ at: [48, 38], name: '方城隘' }, { at: [9, 70], name: '鲁阳关' }],
-}
-
-export const TALENT_TEMPLATES = [
-  { ref: 'bookman', name: '乡里书生', star: 2, por: 't1', stats: [40, 25, 62, 55, 58], traits: [['教化', 62], ['理政', 40]], fame: '落第的读书人，识几个字，会看天时。', character: ['谨慎'] },
-  { ref: 'daodi', name: '太平道弟子', star: 2, por: 't2', stats: [55, 62, 40, 30, 66], traits: [['布道', 58], ['武艺', 45]], fame: '随张角读《太平经》的信徒。', character: ['虚诚'] },
-  { ref: 'xiancheng', name: '被俘的县丞', star: 4, por: 't3', stats: [50, 30, 84, 86, 52], traits: [['理政', 82], ['商贾', 60]], fame: '南阳郡小县的县丞，熟悉户籍与钱谷。', character: ['贪财'] },
-  { ref: 'laojijiu', name: '老祭酒', star: 3, por: 't4', stats: [46, 20, 66, 52, 74], traits: [['教化', 78], ['医药', 55]], fame: '太平道的老祭酒，会符水治病。', character: ['虚诚'] },
-  { ref: 'zhoucang', name: '周仓', star: 3, por: 't5', stats: [58, 86, 30, 20, 60], traits: [['武艺', 82], ['统兵', 50]], fame: '演义人物：关羽的扛刀将，力大。', character: ['重义'], yanyi: true },
-  { ref: 'peiyuanshao', name: '裴元绍', star: 2, por: 't6', stats: [50, 70, 20, 10, 40], traits: [['武艺', 66], ['侦察', 50]], fame: '演义人物：卧牛山的小头目。', character: ['贪婪'], yanyi: true },
-  { ref: 'tiejiang', name: '铁匠', star: 2, por: 't7', stats: [50, 55, 36, 24, 40], traits: [['冶铁', 70], ['营造', 40]], fame: '南阳的铁匠，会打刀。', character: ['好酒'] },
-  { ref: 'laonong', name: '老农', star: 1, por: 't8', stats: [40, 35, 30, 25, 45], traits: [['农事', 62], ['水利', 40]], fame: '种了一辈子地。', character: ['怀乡'] },
-]
-
-// ---------------- 节点（史书页 chronicle.js 用 cfg.nodes / cfg.nodeIntro） ----------------
 export const NODES = [
-  { id: 1, name: '① 甲子起事', span: 14, from: 0, to: 14 },
-  { id: 2, name: '② 开仓聚众', span: 3, from: 14, to: 17 },
-  { id: 3, name: '③ 朝廷反扑', span: 5, from: 17, to: 22 },
-  { id: 4, name: '④ 长社之围', span: 5, from: 22, to: 27 },
-  { id: 5, name: '⑤ 颍川溃散', span: 5, from: 27, to: 32 },
-  { id: 6, name: '⑥ 广宗危局', span: 7, from: 32, to: 39 },
-  { id: 7, name: '⑦ 下曲阳与幕终', span: 4, from: 39, to: 43 },
+  { id: 0, name: '积累期', from: 0, to: 14, fuCap: 0, month: ['光和六年十月', '光和七年正月'] },
+  { id: 1, name: '① 甲子起事', from: 14, to: 17, fuCap: 3, month: '二月' },
+  { id: 2, name: '② 开仓聚众', from: 17, to: 22, fuCap: 4, month: '三月' },
+  { id: 3, name: '③ 朝廷反扑', from: 22, to: 27, fuCap: 5, month: '四月' },
+  { id: 4, name: '④ 长社之围', from: 27, to: 32, fuCap: 6, month: '五月' },
+  { id: 5, name: '⑤ 颍川溃散', from: 32, to: 37, fuCap: 7, month: '六至七月' },
+  { id: 6, name: '⑥ 广宗危局', from: 37, to: 44, fuCap: 9, month: '八至十月' },
+  { id: 7, name: '⑦ 下曲阳与幕终', from: 44, to: 48, fuCap: 10, month: '十一至十二月' },
 ]
-
 export const NODE_INTRO = {
-  1: { history: '中平元年二月，三十六方同日起事，皆著黄巾，所在燔官府、劫聚落。', who: '张角', where: '南阳 · 颍川之间', fact: '起事比原定的三月五日提前，因弟子唐周告密。' },
-  2: { history: '义军开官仓、散钱谷，流民争附，旬日之间众至数万。', who: '张曼成', where: '南阳郡', fact: '开仓是黄巾扩张最快的一步，也是官军最怕的一步。' },
-  3: { history: '朝廷解党锢、发天下精兵，皇甫嵩、朱儁各领一军，分讨颍川、南阳。', who: '皇甫嵩 · 朱儁', where: '颍川', fact: '官军初战失利，皇甫嵩退保长社。' },
-  4: { history: '长社之围：黄巾波才部围城，依草结营；官军乘风纵火，黄巾大败。', who: '波才 · 皇甫嵩', where: '长社', fact: '史书写的是「因风纵火，喊声动地」。' },
-  5: { history: '颍川黄巾溃散，波才走宛，余众散入山谷。', who: '波才', where: '颍川—南阳', fact: '这一败之后，黄巾再没有成建制的野战军。' },
-  6: { history: '张角病死军中，广宗城破，黄巾失其大贤良师。', who: '张角 · 张梁', where: '广宗', fact: '史书说张角死于军中，城破后剖棺戮尸。' },
-  7: { history: '下曲阳一战，张宝战死，黄巾主力尽灭；十二月改元中平。', who: '张宝 · 皇甫嵩', where: '下曲阳', fact: '第一幕到此结束，第二幕是黑山与白波。' },
+  1: { art: 'n1', lines: ['唐周告密，马元义在洛阳被车裂。', '大贤良师提前起事，三十六方同时起兵，头裹黄巾。', '你率乡里信众攻进了县城，县令就跪在县署门口。'], history: '《后汉书·皇甫嵩传》：「一时俱起，皆著黄巾为标帜。」' },
+  2: { art: 'n2', lines: ['各地黄巾攻破郡县，烧官府，开仓廪。', '城门外，流民一拨接一拨地涌来。', '人越多，粮越紧。'], history: '《后汉书·皇甫嵩传》：「所在燔烧官府，劫略聚邑。」' },
+  3: { art: 'n3', lines: ['何进屯兵都亭，灵帝解除党锢。', '卢植北讨张角，皇甫嵩、朱儁讨颍川。', '追剿压力开始每旬上涨。'], history: '《后汉书·灵帝纪》：中平元年三月，以何进为大将军。' },
+  4: { art: 'n4', lines: ['波才大败朱儁，把皇甫嵩围在长社。', '张曼成传令：你带本部北上，守一个营区。', '风，越来越大。'], history: '《后汉书·皇甫嵩传》：「贼依草结营，会大风，嵩……纵火大呼。」' },
+  5: { art: 'n5', lines: ['长社火起，波才大败。', '南阳太守秦颉斩了神上使张曼成。', '局势由攻转守。'], history: '《后汉书·朱儁传》：「南阳太守秦颉击杀曼成。」' },
+  6: { art: 'n6', lines: ['卢植围张角于广宗。', '军师说「大贤良师大破官军」，城里却有逃兵回来。', '有人开始偷偷摘下黄巾。'], history: '《后汉书·皇甫嵩传》：「角先已病死。」' },
+  7: { art: 'n7', lines: ['皇甫嵩在下曲阳击杀张宝，朱儁攻破宛城。', '最后一波官军向你的县城压来。', '十二月，改元中平。'], history: '《后汉书·灵帝纪》：十二月，改元中平。' },
 }
-
-// 阵型 / 战术（battle.js 用 army.formations / army.tactics）
-export const FORMATIONS = [
-  { key: 'square', name: '方圆', need: 0, text: '四面向内，最稳当；挡得住冲阵，追不上溃兵。' },
-  { key: 'crane', name: '雁行', need: 40, text: '两翼张开，利于包抄与追击；中军薄，怕被凿穿。' },
-  { key: 'fish', name: '鱼鳞', need: 60, text: '层层叠进，专破密集步阵；转向慢。' },
-  { key: 'long', name: '长蛇', need: 75, text: '沿路展开，行军快；一旦被截成两段就乱。' },
+// 七个节点大事件（第四节「大事件抉择」），超时按史实选项代选（R-22-18）
+export const MAJOR = [
+  { id: 'M1', node: 1, title: '县令怎么处置', body: '县令被绑在县署门口，满城百姓都在看你。', history: '起事各地「杀长吏」者多，亦有留用者。', advisor: '杀了立威最快，可百姓未必服。', options: [
+    { label: '杀了立威', text: '威望 +30，道心 −5', effects: [{ k: 'prestige', v: 30 }, { k: 'daoXin', v: -5 }] },
+    { label: '放了', text: '道心 +8 → 官军会来得早些', effects: [{ k: 'daoXin', v: 8 }], delayed: { afterXun: 6, text: '因你放了县令，他带官军回来了', effects: [{ k: 'pressure', v: 15 }] } },
+    { label: '留用做幕僚', text: '得一名会理政的人（被俘的县丞），忠诚低', effects: [], grant: 'xiancheng' }], history_option: 0 },
+  { id: 'M2', node: 2, title: '城门外的流民', body: '城门外来了一大批流民，扶老携幼，求一口饭吃。', advisor: '收下的人越多，下旬的粮越紧。', options: [
+    { label: '全收', text: '信众 +600，粮 −400', effects: [{ k: 'followers', v: 600 }, { k: 'grain', v: -400 }] },
+    { label: '只收青壮', text: '兵员 +200，道心 −4', effects: [{ k: 'soldiers', v: 200 }, { k: 'daoXin', v: -4 }] },
+    { label: '分粮送走', text: '粮 −200，威望 +15', effects: [{ k: 'grain', v: -200 }, { k: 'prestige', v: 15 }] }], history_option: 0 },
+  { id: 'M3', node: 3, title: '张曼成传令交粮', body: '神上使从宛城派人来，要你交粮一千石。', advisor: '上面要的东西，给少了怕被记下。', options: [
+    { label: '照交', text: '粮 −1,000，威望 +20', effects: [{ k: 'grain', v: -1000 }, { k: 'prestige', v: 20 }] },
+    { label: '交一半', text: '粮 −500', effects: [{ k: 'grain', v: -500 }] },
+    { label: '不交', text: '留下粮 → 以后张曼成不救你', effects: [], flag: 'noHelpFromZhang' }], history_option: 1 },
+  { id: 'M4', node: 4, title: '长社：在哪里扎营', body: '你带本部到了长社城下，波才让你负责一个营区。', advisor: '营在草里，最怕火。', options: [
+    { label: '依草结营（史实）', text: '和大营连成一片', effects: [], flag: 'camp:grass' },
+    { label: '靠水扎营', text: '抗火，但受潮、士气低', effects: [{ k: 'morale', v: -5 }], flag: 'camp:water' },
+    { label: '离大营远扎', text: '能保全本部，波才视你为叛徒', effects: [{ k: 'prestige', v: -10 }], flag: 'camp:far' }], history_option: 0, campaign: 'changshe' },
+  { id: 'M5', node: 5, title: '神上使死后，何去何从', body: '张曼成死了，赵弘在宛城收拢余众。', advisor: '去宛城人多势众，可宛城迟早要被围。', options: [
+    { label: '去宛城投赵弘', text: '威望 +20 → 宛城守城战', effects: [{ k: 'prestige', v: 20 }], flag: 'toWan' },
+    { label: '固守本县', text: '单独撑住一波围攻', effects: [{ k: 'pressure', v: 10 }] },
+    { label: '弃城入山', text: '资源带走一半，走向山贼线', effects: [], flag: 'toMountain' }], history_option: 1 },
+  { id: 'M6', node: 6, title: '广宗危局', body: '广宗被围，大贤良师病重的消息传开了。', advisor: '消息若是传开，人心就散了。', options: [
+    { label: '派兵北援广宗', text: '兵员 −30% → 可能救下张梁', effects: [{ k: 'soldiersPct', v: -30 }], flag: 'savedGuangzong' },
+    { label: '封锁消息', text: '短期稳住 → 一旦暴露道心大降', effects: [], delayed: { afterXun: 3, text: '因你封锁了广宗的消息，事情败露了', effects: [{ k: 'daoXin', v: -15 }] } },
+    { label: '如实公布', text: '道心 −8，军师可信度上升', effects: [{ k: 'daoXin', v: -8 }] }], history_option: 1 },
+  { id: 'M7', node: 7, title: '幕终：最后一战之前', body: '下曲阳失守，宛城被破。官军压向你的县城。', advisor: '城守不住了，得想后路。', options: [
+    { label: '开城投降', text: '走向「受招安」', effects: [], flag: 'surrender' },
+    { label: '死守到底', text: '压力 +10', effects: [{ k: 'pressure', v: 10 }] },
+    { label: '突围北上', text: '兵员 −20%', effects: [{ k: 'soldiersPct', v: -20 }], flag: 'breakout' }], history_option: 1 },
 ]
-export const TACTICS = [
-  { key: 'hold', name: '固守', text: '先稳住阵脚，杀伤少、折损也少。' },
-  { key: 'press', name: '压上', text: '全线推进，杀伤高、折损也高。' },
-  { key: 'flank', name: '侧击', text: '分兵绕侧，看统兵；成了打崩对面一营。' },
-  { key: 'fire', name: '火攻', text: '顺风放火，天时不对就是白费。' },
+export const ORIGINS = [
+  { key: 'taiping', name: '太平道起事', art: 0, playable: true, text: '乡里道堂暗中传教，二月起事攻占县城。' },
+  { key: 'bandit', name: '落草为寇', art: 1, playable: false, text: '设计意图：占山为寨，劫商道、收山钱，在官府和黄巾之间左右逢源。' },
+  { key: 'refugee', name: '流民起义', art: 2, playable: false, text: '设计意图：没有城，只有一圈车营；饥饿是最大的敌人，靠拔营与落脚求活。' },
+  { key: 'village', name: '乡民起义', art: 3, playable: false, text: '设计意图：一乡四里，靠乡望与分田凝聚人心，守土而不远征。' },
+  { key: 'official', name: '朝廷官臣', art: 4, playable: false, text: '设计意图：站在官府一边，按政绩与上官信任升迁，平乱也可能被诬陷。' },
+  { key: 'gentry', name: '豪强领主', art: 5, playable: false, text: '设计意图：坞堡与部曲，靠家声与徒附，乱世里待价而沽。' },
+]
+// 长社五段（第十七节）
+export const CHANGSHE = [
+  { seg: 1, title: '出征', text: '本部出城北上，城里的兵力少了一大截。', art: 1, options: ['带全部兵马（战果大，本城危险）', '只带一半'] },
+  { seg: 2, title: '围城', text: '长社城下黄旗连营。你的营区扎在哪里，早已定下。', art: 2, options: ['依原定营地扎下', '连夜改扎到水边'] },
+  { seg: 3, title: '夜风', text: '风声渐紧，军师说今夜风向有变。', art: 3, options: ['加派夜哨', '不理'] },
+  { seg: 4, title: '火起', text: '官军纵火，火借风势烧进营寨。', art: 4, options: ['救火', '突围', '反冲城门（豪赌）'] },
+  { seg: 5, title: '骑兵来援', text: '一支骑兵从烟里冲出，旗上写着「曹」。', art: 5, options: ['截击', '撤退'] },
+]
+// 普通战：补充篇第二十五节，四类 × 三段 × 两个选项；rule 是本段正解的判定（引擎里按敌情算）
+export const BATTLE_SEGS = {
+  raid: [
+    { title: '列阵', text: '乡勇在村口拿锄头堵路。', options: ['喊话劝散，不伤乡人', '直接冲散'], rule: 'a' },
+    { title: '接战', text: '有几户人家关门顶住。', options: ['围而不打，等他们开门', '破门搜粮'], rule: 'men300' },
+    { title: '决胜', text: '粮装上了车。', options: ['留一成给乡里', '全部拉走（多得一成粮，压力 +5）'], rule: 'a' }],
+  wubao: [
+    { title: '列阵', text: '坞堡墙高，墙头有弓手。', options: ['弓手对射压住墙头', '盾阵直抵墙下'], rule: 'bow200' },
+    { title: '接战', text: '坞门紧闭。', options: ['撞门', '绕到后墙架梯'], rule: 'engine' },
+    { title: '决胜', text: '坞内部曲开始动摇。', options: ['喊降：降者不杀', '一鼓作气攻进去'], rule: 'talk50' }],
+  bandit: [
+    { title: '列阵', text: '草寇占着山口。', options: ['分兵绕后', '正面压上'], rule: 'path40' },
+    { title: '接战', text: '草寇佯退。', options: ['追', '不追，稳住'], rule: 'b' },
+    { title: '决胜', text: '草寇头目想逃。', options: ['派武力最高的人去截', '放他走，收拢降卒'], rule: 'war70' }],
+  siege: [
+    { title: '列阵', text: '官军在城外列阵。', options: ['闭门不出，城头放箭', '出城迎击'], rule: 'plan' },
+    { title: '接战', text: '官军架梯攀城。', options: ['滚木礌石砸下去', '弓弩齐射'], rule: 'gate5' },
+    { title: '决胜', text: '官军攻势减弱。', options: ['开门追击', '守住不动'], rule: 'over12' }],
+}
+export const DEFENSE_PLANS = [
+  { key: 'closed', name: '闭门坚守', text: '守城地利 ×1.2；城外田地任由劫掠（被攻那旬良田不产粮）' },
+  { key: 'sortie', name: '出城迎击', text: '野战，不吃地利；赢了多抓俘虏、威望 +5' },
+  { key: 'inner', name: '弃外保内', text: '守城地利 ×1.1；城外田地照常产粮（适合田多、城防一般）' },
+  { key: 'tribute', name: '屈膝纳贡', text: '不打，交出存粮 10%，兵不损失，威望 −10' },
+]
+// 旧占位（保留给没有类型的战斗）
+export const NORMAL_SEGS = [
+  { title: '列阵', text: '敌军在前方列阵，弓弩手藏在盾后。', options: ['弓手先射乱其阵', '直接推进'] },
+  { title: '接战', text: '两军相接，敌阵一翼开始松动。', options: ['猛攻松动的一翼', '稳住阵脚'] },
+  { title: '决胜', text: '敌军开始后退。', options: ['全力追击', '收兵清点'] },
+]
+export const ENDINGS = [
+  { key: 'zhaoan', name: '受招安', text: '转为「降将」，进入官臣体系，但永远不被信任。' },
+  { key: 'heishan', name: '北上投黑山', text: '北上太行山联合其他余部，延续黄巾线。' },
+  { key: 'luocao', name: '落草为寇', text: '转入山贼线，可以再受招安。' },
+  { key: 'liucuan', name: '率部流窜', text: '无城开局，带残部寻找新根据地。' },
 ]
 
-// ---------------- 坞堡版图（攻坞 / demo.visit 用，siege_sim.setup 只认 L.key==='wubao'） ----------------
-function makeWubao() {
-  const n = 56
-  const terrain = Array.from({ length: n }, () => Array(n).fill('g'))
-  const heightV = Array.from({ length: n + 1 }, () => Array(n + 1).fill(0))
-  const set = (x, y, c) => { if (x >= 0 && y >= 0 && x < n && y < n) terrain[y][x] = c }
-  // 北、南靠山
-  for (let x = 0; x < n; x++) { set(x, 0, 'h'); set(x, 1, 'h'); set(x, n - 1, 'h'); set(x, n - 2, 'h') }
-  // 水壕：墙外一圈（x=5 / x=45 / y=5 / y=45），只在东门与西浅滩留口
-  for (let k = 5; k <= 45; k++) { set(45, k, 'w'); set(5, k, 'w'); set(k, 5, 'w'); set(k, 45, 'w') }
-  set(45, 27, 'g'); set(45, 28, 'g')                       // 东门桥口
-  set(5, 9, 'g')                                            // 西浅滩（涉水路线）
-  // 坞内地面与街
-  for (let y = 11; y <= 39; y++) for (let x = 11; x <= 39; x++) set(x, y, 'd')
-  for (let x = 11; x <= 39; x++) { set(x, 26, 'l'); set(x, 27, 'l') }
-  for (let y = 11; y <= 39; y++) { set(26, y, 'l'); set(27, y, 'l') }
-  // 门外大路（东）、小路（西）、北面山道
-  for (let x = 41; x < n; x++) { set(x, 27, 'r'); set(x, 28, 'l') }
-  for (let x = 0; x < 11; x++) set(x, 27, 'l')
-  for (let y = 0; y < 5; y++) set(27, y, 'l')
-  for (let y = 41; y < n; y++) set(27, y, 'l')
-
-  const plots = []
-  const add = (id, i, j, size, start, name, extra = {}) => plots.push({
-    id, i, j, size, start, key: start, name, zone: 'wubao', state: 'built', level: 1,
-    stewardId: null, locked: 0, ...extra,
-  })
-  add('wf1', 20, 13, 6, 'fu', '坞主大宅')          // 擒主目标（hall）
-  add('wg1', 30, 12, 4, 'granary', '东仓')
-  add('wg2', 30, 30, 4, 'granary', '南仓')
-  add('wc1', 13, 30, 4, 'campus', '部曲营')
-  add('wk1', 23, 23, 2, 'keshe', '宾客舍')
-  add('wm1', 12, 12, 3, 'majiu', '马厩')
-  add('wt1', 26, 34, 1, 'tower', '望楼')
-  add('wh1', 34, 22, 2, 'house', '家丁院')
-  add('ws1', 44, 20, 1, 'fengsui', '土丘哨')        // 墙外望哨（post，可被拔）
-  add('wb1', 1, 30, 2, 'bitang', '陂塘', { zone: 'wubao' })
-
-  const walls = [
-    { a: [10, 10], b: [40, 10] }, { a: [40, 10], b: [40, 40] },
-    { a: [40, 40], b: [10, 40] }, { a: [10, 40], b: [10, 10] },
-  ]
-  return {
-    key: 'wubao', site: 'fan', n, city: { i: 10, j: 10, w: 30, h: 30 }, camera: { i: 25, j: 25 },
-    plotSize: 1, terrain, heightV, walls,
-    gates: [{ i: 40, j: 27, dir: 'e' }, { i: 10, j: 27, dir: 'w', small: true }],
-    corners: [{ i: 10, j: 10 }, { i: 40, j: 10 }, { i: 10, j: 40 }, { i: 40, j: 40 }],
-    bridges: [{ i: 45, j: 27, dir: 'ew', big: true }, { i: 5, j: 9, dir: 'ew', big: false }],
-    plots, fields: [], wards: [], hamlets: [], market: null,
-    labels: [{ i: 41, j: 29, name: '大路', road: true }, { i: 26, j: 4, name: '山道', road: true }, { i: 20, j: 19, name: '坞主大宅' }, { i: 44, j: 20, name: '土丘哨', far: true }],
-    zoneNames: ['坞堡'], farRange: [{ from: 300, span: 60, km: 3, kind: 'low' }],
-    away: { name: '樊氏坞堡' },
-  }
+// 地块布局：见 layouts.js（据点版图设计.md）
+export const ZONES = {
+  yamen:   { name: '县寺区', allow: ['fu', 'wuku', 'fuku', 'keshe'], unlock: 1 },
+  granary: { name: '仓区', allow: ['granary', 'fuku', 'wuku'], unlock: 1 },
+  altar:   { name: '坛与经堂', allow: ['tan', 'jingtang'], unlock: 1 },
+  market:  { name: '市', allow: ['market', 'jiufang', 'keshe'], unlock: 1 },
+  ward:    { name: '里', allow: ['house', 'porridge', 'hospital', 'keshe', 'jiufang'], unlock: 1 },
+  gate:    { name: '城门', allow: ['gate'], unlock: 1 },
+  corner:  { name: '角楼', allow: ['tower'], unlock: 3 },
+  camp:    { name: '营区', allow: ['campus', 'jianghu', 'hospital', 'majiu'], unlock: 2 },
+  works:   { name: '工坊区', allow: ['smith', 'craft', 'jianghu'], unlock: 3 },
+  refugee: { name: '城门外', allow: ['shelter', 'porridge'], unlock: 2 },
+  ridge:   { name: '岗', allow: ['fengsui'], unlock: 3 },
+  pond:    { name: '陂塘', allow: ['bitang'], unlock: 2 },
+  field:   { name: '田', allow: ['farm', 'caiyuan'], unlock: 1 },
+  fort:    { name: '山寨', allow: ['shanzhai'], unlock: 3 },
+  xiang:   { name: '乡', allow: ['chapel', 'tan', 'house', 'hidepit'], unlock: 0 },
+  xfield:  { name: '乡田', allow: ['farm', 'caiyuan'], unlock: 0 },
 }
-export const WUBAO_LAYOUT = makeWubao()
+import { START_SITES, COUNTY_MAP, worldSites } from './geo.js'
+export { START_SITES, worldSites }
+import { readFileSync } from 'node:fs'
+export const LAYOUTS = JSON.parse(readFileSync(new URL('./layouts_full.json', import.meta.url), 'utf8'))
 
-export const CONFIG = {
-  version: 'local-2026-11-28.1',
-  buildings: BUILDINGS,
-  units: UNITS,
-  origins: ORIGINS,
-  defensePlans: DEFENSE_PLANS,
-  startSites: START_SITES,
-  layouts: { ...LAYOUTS, wubao: WUBAO_LAYOUT },
-  nodes: NODES,
-  nodeIntro: NODE_INTRO,
-  formations: FORMATIONS,
-  tactics: TACTICS,
-  countyMap: COUNTY_MAP,
-  talents: TALENT_TEMPLATES,
-  countyWhitelist: ['fu', 'tan', 'jingtang', 'house', 'shelter', 'granary', 'porridge', 'campus', 'market', 'gate', 'tower', 'smith', 'craft', 'hospital', 'shanzhai', 'wuku', 'fuku', 'keshe', 'fengsui', 'jianghu', 'jiufang', 'bitang', 'farm', 'caiyuan'],
-  chapelWhitelist: ['chapel', 'tan', 'house', 'hidepit', 'farm', 'caiyuan'],
-  buildingTiers: [{ tier: 0, name: '中枢', star: 0 }, { tier: 1, name: '一阶', star: 1 }, { tier: 2, name: '二阶', star: 2 }, { tier: 3, name: '三阶', star: 3 }, { tier: 4, name: '四阶', star: 4 }, { tier: 5, name: '五阶', star: 5 }],
-  regulation: [[5, '初成'], [8, '规整'], [10, '宏丽']],
-  resNames: { grain: '粮草', coin: '钱帛', wood: '木石', iron: '铁', weapon: '兵器', bow: '弓', crossbow: '弩', armor: '甲', followers: '信众', soldiers: '兵员', wine: '酒' },
-  statNames: { daoXin: '道心', pressure: '追剿压力', prestige: '威望', policy: '政令点' },
-  // 每个地点在郡图上的地形修正（R-23-50）
-  siteMods: { xiakou: { market: 1.25, pressure: 1.2 }, yushui: { field: 1.15, refugee: 1.2 }, funiu: { defense: 1.2, pressure: 0.8, field: 0.8, market: 0.8 } },
+// 郡图与据点：见 geo.js（郡图与出身选址.md）
+export const SITES = worldSites('xialu')
+export const CONST = { xunHours: 5, policyCap: 12, policyPerXun: 6, rationFollower: 40, tithePer1000: 80, refugeeBase: 150, pressureCoef: [0.3, 0.5, 1, 1.5, 2, 2, 2.5, 2.5], campaignPower: [400, 400, 600, 900, 1000, 1000, 1300, 1500], campaignCooldown: 3 }
+
+export function makeConfig() {
+  return { version: '2026-11-28.server', buildings: BUILD, buildingTiers: BUILDING_TIERS, zones: ZONES, regulation: REGULATION, chapelWhitelist: CHAPEL_WHITELIST, defensePlans: DEFENSE_PLANS, countyWhitelist: COUNTY_WHITELIST, units: UNITS, scale: SCALE, quality: QUALITY,
+    talents: TALENTS.map(({ advisorAcc, ...t }) => t), nodes: NODES, nodeIntro: NODE_INTRO, origins: ORIGINS, layouts: LAYOUTS, startSites: START_SITES, countyMap: COUNTY_MAP, changshe: CHANGSHE, endings: ENDINGS, constants: CONST,
+    resNames: { grain: '粮', coin: '钱帛', wood: '木石', iron: '铁', weapon: '兵器', bow: '弓', crossbow: '弩', armor: '甲', followers: '信众', soldiers: '兵员', wine: '酒' },
+    statNames: { daoXin: '道心', pressure: '追剿压力', prestige: '威望', policy: '政令点' } }
 }
+export { EVENTS }
+
+export const CONFIG = makeConfig()
