@@ -24,7 +24,7 @@ export function tappable(node, onTap, { press = true } = {}) {
 // ---------- 按钮 ----------
 export function btn(label, onTap, { main = false, w = 0, h = 40, size = 15, dis = false, cost = 0, color = null } = {}) {
   const c = new PIXI.Container(), t = text(label, { size, color: main ? 0xfff1d0 : 0xf6e3b4, bold: true, stroke: [0x2a1608, 2] })
-  const W = Math.min(VW - 32, w || Math.max(68, t.width + 36 + (cost ? 26 : 0)))
+  const W = Math.min(VW - 32, w || Math.max(76, t.width + 50 + (cost ? 26 : 0)))
   const src = main ? 'assets/ui2/btn_main.webp' : 'assets/ui2/btn_wood.webp'
   const bg = new PIXI.NineSlicePlane(ready.get(src) || PIXI.Texture.WHITE, 46, 20, 46, 20)
   if (!ready.get(src)) { bg.tint = main ? 0xa8321e : 0xd9b98a; tex(src).then(tt => { if (tt && !bg.destroyed) { bg.texture = tt; bg.tint = 0xffffff } }) }
@@ -32,11 +32,11 @@ export function btn(label, onTap, { main = false, w = 0, h = 40, size = 15, dis 
   let badge = null
   if (cost) { const k = badge = new PIXI.Container(), g = new PIXI.Graphics().beginFill(0x8a2a1a).lineStyle(1, 0xf3d18a).drawCircle(10, 10, 10).endFill(), tt = fitText(text('令' + cost, { size: 9, color: 0xfff1d0, bold: true }), 18, { min: 8 }); tt.x = 10 - tt.width / 2; tt.y = 10 - tt.height / 2; k.addChild(g, tt); c.addChild(k) }
   c.resize = width => {
-    const widthIn = Math.max(1, width - 28 - (cost ? 26 : 0))
+    const widthIn = Math.max(1, width - 40 - (cost ? 26 : 0))
     t.style.align = 'center'; wrapText(t, widthIn)
     const H = Math.max(h, t.height + 12)
     bg.width = width; bg.height = H
-    t.x = 14 + (widthIn - t.width) / 2; t.y = (H - t.height) / 2
+    t.x = 20 + (widthIn - t.width) / 2; t.y = (H - t.height) / 2
     if (badge) { badge.x = width - 30; badge.y = (H - 20) / 2 }
     c.bw = width; c.bh = H
   }

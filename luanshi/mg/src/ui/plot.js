@@ -68,10 +68,10 @@ function wubaoCard(p) {
   const t = text(WUBAO_ROLE[p.key] || '樊家的产业。', { size: 14, color: 0xf3e3bd, wrap: VW - 170, lh: 22 }); t.x = 154; t.y = 4; S.body.addChild(t)
   const tip = text('这是别人的坞堡，只能看。打下来以后才归你。', { size: 12, color: 0xd9c08a }); tip.x = 14; tip.y = 160; S.body.addChild(tip)
 }
-function costRow(q, w) {
+function costRow(q, w, { dark = false } = {}) {
   const P = store.get('player'), items = []
-  for (const k of ['coin', 'grain', 'wood']) if (q.cost?.[k]) { const c = new PIXI.Container(); const i = icon(k, 16); const t = text(nf(q.cost[k]), { size: 13, bold: true, color: (P.res[k] || 0) < q.cost[k] ? C.bad : C.ink }); t.x = 19; c.addChild(i, t); items.push(c) }
-  const tm = new PIXI.Container(); tm.addChild(icon('time', 16)); const tt = text(`${q.min} 分`, { size: 13, color: C.dim }); tt.x = 19; tm.addChild(tt); items.push(tm)
+  for (const k of ['coin', 'grain', 'wood']) if (q.cost?.[k]) { const c = new PIXI.Container(); const i = icon(k, 16); const t = text(nf(q.cost[k]), { size: 13, bold: true, color: (P.res[k] || 0) < q.cost[k] ? (dark ? 0xff9a8a : C.bad) : (dark ? 0xfff1d0 : C.ink) }); t.x = 19; c.addChild(i, t); items.push(c) }
+  const tm = new PIXI.Container(); tm.addChild(icon('time', 16)); const tt = text(`${q.min} 分`, { size: 13, color: dark ? 0xd9c08a : C.dim }); tt.x = 19; tm.addChild(tt); items.push(tm)
   const row = hstack(items, 12); row.layout(w); return row
 }
 async function demolish(p) {
@@ -130,7 +130,7 @@ async function buildingCard(p) {
   add(head)
   const cmp = new PIXI.Container(), cw = VW - 24, ct = text(`当前：${lvNow.effText}`, { size: 13, color: C.ink, wrap: cw - 20, lh: 20 }), nt = text(lvNext ? `下级：${lvNext.effText}` : '已到第一幕最高等级', { size: 13, color: C.good, wrap: cw - 20, lh: 20 })
   ct.x = nt.x = 10; ct.y = 8; nt.y = ct.height + 14; cmp.addChild(paper(cw, ct.height + nt.height + 24, { r: 6 }), ct, nt); add(cmp)
-  if (q.cost) { const cr = costRow(q, cw); add(cr) }
+  if (q.cost) { const cr = costRow(q, cw, { dark: true }); add(cr) }
   const pa = placeActions(p, cw); if (pa) add(pa, 12)
   // 管事
   if (!b.hub && !['house', 'shelter', 'gate', 'tower', 'hidepit', 'chapel'].includes(p.key)) {

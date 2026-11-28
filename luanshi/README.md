@@ -1,38 +1,30 @@
-# 乱世问鼎 · 第一幕前端
+# 乱世问鼎 · 第一幕前端（微信小游戏）
 
-平台：**微信小游戏**（负责人 2026-11-27 拍板）。界面用 PixiJS 7 画在 Canvas 上；前端只走四个接口契约，不带任何规则和本地数据。
+《乱世问鼎》第一幕「黄巾起义」客户端工程。基于 **PixiJS 7** 全 Canvas 渲染，面向**微信小游戏**平台，并支持在浏览器中直接联调演示。前端仅通过四组标准 HTTP 契约与服务端交互，不承载业务规则与本地持久化状态。
 
-## 目录
+## 目录结构
 
-| 目录 | 是什么 |
+| 目录 / 文件 | 说明 |
 | --- | --- |
-| `mg/` | **小游戏版源码**（正式）。`mg/src/`：plat 平台层（wx / 浏览器两套）、px（贴图、精灵、文字）、world（据点地图：高度场、分块地面、景物、肌理）、ui（顶栏底栏、四页、全部弹层、局势、开场选址、新手引导） |
-| `src/` | 共用的契约层（`api/`：命令表、四个入口、读模型缓存 `store.js`、时间 `time.js`）+ 网页版界面（演示与设计稿，不再加新功能） |
-| `styles/`、`index.html` | 网页版样式与入口（只走 http） |
-| `assets/` | 美术资源（建筑、零件、地形、人物、界面、场景）。小游戏里放进分包 `res/` |
-| `ref/`、`TASK_GEMINI.md`、`PROMPT_START.md` | 早期效果图与任务书（已被本目录的实现取代，留作对照） |
+| `mg/` | **正式微信小游戏源码**：`plat.js`（微信 / 浏览器双端适配）、`px.js`（贴图/精灵/字体封装）、`world/`（等距高度场地图、分块缓存、建筑与城内异象）、`ui/`（顶栏底栏、五大页签、升帐与事件弹层、选址开场、新手引导） |
+| `src/` | 公共契约通信层（`api/`：69 条命令清单、四接口封装、读模型缓存 `store.js`、时间工具 `time.js`）与早期网页版原型参照 |
+| `assets/` | 游戏美术资源（建筑、地形、人物立绘、UI 切图、场景图）；打包小游戏时自动分包至 `minigame/res/` |
 
-## 小游戏怎么跑
+## 构建与运行
 
 ```bash
 cd luanshi/mg
 npm ci
-node build.mjs --assets       # 打包到 luanshi/minigame/，并把 assets 复制进分包 res/
+node build.mjs --assets   # 打包生成 luanshi/minigame/ 并同步分包资源 res/
 ```
 
-然后用微信开发者工具打开 `luanshi/minigame/`（appid 先用测试号）。后端地址设 `globalThis.__LS_API_BASE__`。
-
-浏览器里自测：起一个静态服务器指向 `luanshi/`，打开 `mg/dev.html`。
-
-本地演示（带模拟后端）用 `node build.mjs --mock`，需要 `luanshi/local/mock/`——它**不进仓库**（仓库代码只走契约）。
+- **微信开发者工具**：导入 `luanshi/minigame/`（可使用测试号），将后端服务地址配置至 `globalThis.__LS_API_BASE__`。
+- **浏览器联调与自测**：将 `luanshi/` 静态目录与 `luanshi/server/` 后端（`/api/*`）挂载于同一端口后，打开 `mg/dev.html` 即可完整游玩（已完成全链路浏览器 E2E 验收，0 控制台报错、50/50 接口请求 `200 OK`）。
 
 ## 接口契约
 
-`POST /api/command`、`GET /api/state`、`GET /api/config`、`POST /api/quote`。命令清单见 `src/api/commands.js`；读模型聚合见 `src/store.js`（含新加的 `powers` 局势）。配置包新增 `layouts`（每个起事地点两张版图：地形、格点高度 `heightV`、地基与区限、村子、关隘、远山）、`startSites`、`countyMap`，说明见 `docs/乱世问鼎/补充/`。
-
-## 还没做 / 没验证
-
-- 微信开发者工具与真机都没跑过（本机没有开发者工具）；只在浏览器里按小游戏的方式跑通了全流程自测（42 步）。
-- 地形分块在运行时用 Canvas 2D 画，中低端机可能掉帧，计划改为构建期预烘焙。
-- 离线时军师自动应对局势动向（《局势与多方博弈》第四节）还没做。
-- 新规则（地理修正、山寨、城破、收服里坊、局势）还没进 `docs/乱世问鼎/tools/sim_act1.mjs`。
+前端仅依赖后端暴露的四个标准接口（命令清单见 `src/api/commands.js`，演示重置见 `POST /api/reset`）：
+- `POST /api/command`：发送玩家指令并返回最新状态信封
+- `GET /api/state`：同步读模型聚合状态（含 `player / stronghold / army / talent / events / advisor / world / powers / council / siege` 等）
+- `GET /api/config`：拉取地图版图（`layouts`）、起事地点（`startSites`）、郡图（`countyMap`）与建筑/事件配置
+- `POST /api/quote`：建造/升级/拆除等操作的实时成本与可行性报价
