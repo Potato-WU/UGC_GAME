@@ -1,0 +1,137 @@
+/* 第二版界面：汉代器物质感（黑漆木 + 朱漆内框 + 青铜角饰 / 竹简 / 绢 / 木牍 / 竖幡）。规范见 UI风格规范.md */
+:root {
+  --lac: #1c120d; --lac-hi: #3a2419; --zhu: #a32b1f; --zhu-deep: #6e1a12; --bronze: #b08a3a; --bronze-hi: #e9c46a; --silk: #ecdfc3; --bamboo: #d9c08a;
+  --ui2: url(../assets/ui2/);
+}
+/* ---------- 通用器物 ---------- */
+.lac { position: relative; background: url(../assets/ui2/tex_lacquer.webp) 0 0 / 160px, #1c120d; border: 2px solid #0d0806; border-radius: 6px;
+  box-shadow: inset 0 0 0 3px #0d0806, inset 0 0 0 5px var(--zhu-deep), inset 0 0 0 6px #c0553f55, inset 0 0 22px rgba(0,0,0,.7), 0 8px 18px rgba(0,0,0,.55); color: var(--silk); }
+.lac > .cn { position: absolute; width: 30px; height: 30px; background-size: contain; background-repeat: no-repeat; pointer-events: none; z-index: 2; }
+.lac > .cn.tl { left: -6px; top: -6px; background-image: url(../assets/ui2/corner.webp) }
+.lac > .cn.tr { right: -6px; top: -6px; background-image: url(../assets/ui2/corner_tr.webp) }
+.lac > .cn.bl { left: -6px; bottom: -6px; background-image: url(../assets/ui2/corner_bl.webp) }
+.lac > .cn.br { right: -6px; bottom: -6px; background-image: url(../assets/ui2/corner_br.webp) }
+.silk { background: url(../assets/ui2/tex_silk.webp) 0 0 / 180px, var(--silk); color: #3b2416; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(59,36,22,.35), inset 0 0 14px rgba(120,80,30,.25); }
+.bamboo { background: url(../assets/ui2/tex_bamboo.webp) 0 0 / 120px, var(--bamboo); color: #3b2416; box-shadow: inset 0 0 0 2px #5b3a1e, inset 0 0 18px rgba(80,50,20,.35); border-radius: 4px; }
+.plank { background: url(../assets/ui2/tex_plank.webp) 0 0 / 200px, #5a3a22; }
+.kai { font-family: var(--kai); }
+.vt { writing-mode: vertical-rl; text-orientation: upright; letter-spacing: .08em; }
+
+/* 按钮：朱漆主按钮 / 木按钮，用图做两端，中间拉伸 */
+.b2 { position: relative; background: none; cursor: pointer; font: 900 18px var(--kai); color: #fbe9c0; text-shadow: 0 1px 0 #3a0c06, 0 0 6px rgba(0,0,0,.4); letter-spacing: .15em;
+  border-style: solid; border-width: 0 26px; border-image: url(../assets/ui2/btn_main.webp) 0 22% fill / 0 26px stretch; padding: 0 6px; height: 48px; min-width: 120px; transition: transform .08s; }
+.b2.wood { border-image-source: url(../assets/ui2/btn_wood.webp); color: #f0dcb4; font-size: 16px; height: 42px; }
+.b2.sm { height: 34px; font-size: 14px; min-width: 70px; border-width: 0 16px; border-image-width: 0 16px; letter-spacing: .08em; }
+.b2:active { transform: scale(.94); }
+.b2:disabled { filter: grayscale(.85) brightness(.75); cursor: not-allowed; }
+.b2.glow::after { content: ""; position: absolute; inset: 4px -14px; border-radius: 20px; pointer-events: none; background: linear-gradient(105deg, transparent 35%, rgba(255,240,190,.45) 50%, transparent 65%) -200% 0 / 200% 100% no-repeat; animation: sweep 3.2s ease-in-out infinite; }
+@keyframes sweep { 0%, 55% { background-position: -200% 0 } 100% { background-position: 200% 0 } }
+.why2 { font: 600 11px var(--sans); color: #e9c46a; text-decoration: underline dotted; background: none; border: 0; cursor: pointer; }
+
+/* 铭牌（数字）*/
+.plq { display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 30px; padding: 0 4px; border-style: solid; border-width: 0 14px; border-image: url(../assets/ui2/plaque.webp) 0 18% fill / 0 14px stretch;
+  font: 900 15px var(--sans); color: #fbe9c0; font-variant-numeric: tabular-nums; text-shadow: 0 1px 0 #000; white-space: nowrap; }
+.plq img { width: 22px; height: 22px; object-fit: contain; }
+/* 竖幡标题 */
+.banner2 { position: absolute; width: 58px; padding: 22px 0 26px; background: url(../assets/ui2/banner_y.webp) center / 100% 100% no-repeat; font: 900 24px var(--kai); color: #3b1a0c; text-align: center; writing-mode: vertical-rl; text-orientation: upright; letter-spacing: .05em; filter: drop-shadow(0 4px 4px rgba(0,0,0,.45)); }
+/* 侧边书签 */
+.tabs2 { position: absolute; display: flex; flex-direction: column; gap: 4px; z-index: 3; }
+.tabs2 button { width: 38px; height: 76px; border: 0; background: url(../assets/ui2/tab_off.webp) center / 100% 100% no-repeat; color: #e9d6ae; font: 900 15px var(--kai); writing-mode: vertical-rl; text-orientation: upright; padding: 6px 0 18px; cursor: pointer; position: relative; transition: transform .2s cubic-bezier(.3,1.6,.5,1); }
+.tabs2.left button { transform: translateX(6px); }
+.tabs2.right button { transform: translateX(-6px); }
+.tabs2 button[aria-selected="true"] { background-image: url(../assets/ui2/tab_on.webp); color: #fff3cf; transform: translateX(0) scale(1.06); filter: drop-shadow(0 0 6px rgba(255,200,90,.5)); }
+.tabs2 .rd { position: absolute; right: 2px; top: 4px; width: 9px; height: 9px; border-radius: 50%; background: #e0392b; box-shadow: 0 0 0 1.5px #fff; animation: pulse 1.4s infinite; }
+@keyframes pulse { 50% { transform: scale(1.3) } }
+/* 绸带大标题 */
+.ribbon2 { display: grid; place-items: center; background: url(../assets/ui2/ribbon.webp) center / 100% 100% no-repeat; font: 900 30px var(--kai); color: #fbe39a; text-shadow: 0 2px 0 #4a0d06, 0 0 10px rgba(0,0,0,.5); }
+/* 铜环头像 */
+.medal { position: relative; display: inline-block; border-radius: 50%; }
+.medal .pic { position: absolute; inset: 12%; border-radius: 50%; background: #5a3a22 center 15% / cover no-repeat; display: grid; place-items: center; font: 900 20px var(--kai); color: #f0dcb4; }
+.medal::after { content: ""; position: absolute; inset: 0; background: url(../assets/ui2/ring.webp) center / contain no-repeat; pointer-events: none; }
+/* 木牍挂牌 */
+.tablet2 { display: grid; place-items: center; background: url(../assets/ui2/tablet.webp) center / 100% 100% no-repeat; font: 900 20px var(--kai); color: #3b1a0c; padding: 18px 26px 10px; }
+.seal2 { display: grid; place-items: center; background: url(../assets/ui2/seal.webp) center / contain no-repeat; color: #a32b1f; font: 900 14px/1.1 var(--kai); text-align: center; }
+.close2 { position: absolute; width: 34px; height: 34px; border: 0; background: url(../assets/ui2/close.webp) center / contain no-repeat; cursor: pointer; z-index: 5; }
+
+/* ---------- 常驻层：HUD 与底栏换成器物 ---------- */
+.hud { background: linear-gradient(rgba(20,12,8,.92), rgba(20,12,8,.7) 75%, transparent) !important; height: 104px !important; }
+.hud .avatar { border: 0 !important; box-shadow: none !important; width: 60px !important; height: 60px !important; background-size: 118% !important; background-position: center 20% !important; }
+.hud .avatar::after { content: ""; position: absolute; inset: -7px; background: url(../assets/ui2/ring.webp) center / contain no-repeat; pointer-events: none; }
+.hud .lname { background: url(../assets/ui2/tex_plank.webp) 0 0 / 120px; padding: 2px 8px 3px; border-radius: 3px; box-shadow: inset 0 0 0 1px #0d0806, 0 2px 4px rgba(0,0,0,.4); }
+.hud .pill { background: none !important; border: 0 !important; border-style: solid !important; border-width: 0 12px !important; border-image: url(../assets/ui2/plaque.webp) 0 18% fill / 0 12px stretch !important; color: #fbe9c0 !important; text-shadow: 0 1px 0 #000; height: 28px !important; padding: 0 2px !important; border-radius: 0 !important; }
+.hud .time { background: linear-gradient(#8f2318, #5e140d) !important; border: 1.5px solid #e9c46a88 !important; box-shadow: inset 0 0 0 1px #2a0a05; }
+.hud .gauge { background: url(../assets/ui2/tex_lacquer.webp) 0 0 / 120px !important; border: 1.5px solid #b08a3a99 !important; }
+nav.tabs { background: url(../assets/ui2/tex_lacquer.webp) 0 0 / 160px, #1c120d !important; border-top: 0 !important; box-shadow: inset 0 3px 0 #0d0806, inset 0 5px 0 var(--zhu-deep), inset 0 6px 0 #e9c46a55, 0 -4px 12px rgba(0,0,0,.5) !important; padding-top: 12px !important; }
+nav.tabs button { background: url(../assets/ui2/tex_plank.webp) 0 0 / 140px, #4a2e1c !important; border: 1.5px solid #0d0806 !important; color: #ecd9b0 !important; box-shadow: inset 0 0 0 1px #b08a3a66, inset 0 -8px 12px rgba(0,0,0,.35); font-size: 13px !important; gap: 0 !important; }
+nav.tabs button img { width: 34px; height: 34px; object-fit: contain; margin-top: -4px; filter: drop-shadow(0 2px 2px rgba(0,0,0,.5)); }
+nav.tabs button[aria-current="page"] { background: linear-gradient(#b8382a, #6e1a12) !important; color: #fff3cf !important; box-shadow: inset 0 0 0 1.5px #e9c46a, 0 4px 0 #0d0806, 0 0 14px rgba(233,196,106,.45) !important; }
+.float .say { background: url(../assets/ui2/tex_silk.webp) 0 0 / 160px, var(--silk) !important; border: 1.5px solid #5b3a1e !important; }
+
+/* ---------- 页面层 ---------- */
+.page2 { position: absolute; inset: 0; z-index: 18; overflow: hidden; background: #1c120d; }
+.page2 .scene { position: absolute; inset: 0; background: center / cover no-repeat; filter: blur(1.5px) brightness(.72) saturate(.9); transform: scale(1.04); }
+.page2 .vig { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, transparent 40%, rgba(10,5,2,.7)); pointer-events: none; }
+.page2 .body { position: absolute; left: 0; right: 0; top: 100px; bottom: 84px; }
+.enter-l { animation: inL .45s cubic-bezier(.2,.9,.3,1) both; }
+.enter-r { animation: inR .45s cubic-bezier(.2,.9,.3,1) both; }
+.enter-u { animation: inU .45s cubic-bezier(.2,.9,.3,1) both; }
+.unroll { animation: unroll .5s cubic-bezier(.3,.8,.3,1) both; }
+@keyframes inL { from { transform: translateX(-60px); opacity: 0 } }
+@keyframes inR { from { transform: translateX(60px); opacity: 0 } }
+@keyframes inU { from { transform: translateY(50px); opacity: 0 } }
+@keyframes unroll { from { clip-path: inset(0 50% 0 50%) } to { clip-path: inset(0 0 0 0) } }
+@media (prefers-reduced-motion: reduce) { .enter-l, .enter-r, .enter-u, .unroll, .b2.glow::after, .tabs2 .rd { animation: none } }
+
+/* ---------- 建筑弹层（第二版） ---------- */
+.sheet.bld { overflow: visible; padding: 0; max-height: none; height: 470px; }
+.bld .bimg { position: absolute; left: 50%; top: -150px; width: 250px; transform: translateX(-42%); filter: drop-shadow(0 10px 14px rgba(0,0,0,.7)); pointer-events: none; animation: drop .5s cubic-bezier(.2,1.5,.4,1) both; }
+@keyframes drop { from { transform: translate(-42%, -40px); opacity: 0 } }
+.bld .bban { left: 10px; top: -128px; height: 150px; font-size: 26px; }
+.bld .bclose { right: 10px; top: -18px; }
+.bbody { position: absolute; inset: 0; padding: 106px 16px 14px; display: flex; flex-direction: column; gap: 8px; }
+.blv { display: flex; align-items: center; justify-content: space-between; margin-top: -40px; margin-left: 70px; }
+.bdesc { margin: 0; font-size: 12px; color: #d9c7a3; line-height: 1.5; }
+.bcmp { padding: 6px 12px; }
+.bcmp .bh, .bcmp .br { display: grid; grid-template-columns: 1fr 70px 80px; align-items: center; text-align: center; }
+.bcmp .bh b { font: 700 12px var(--kai); color: #6b5240; }
+.bcmp .br { padding: 3px 0; border-top: 1px dashed rgba(91,58,30,.35); }
+.bcmp .br .kai { text-align: left; font-size: 16px; font-weight: 900; color: #7a1f17; }
+.bcmp em { font: 900 22px var(--sans); font-style: normal; color: #3b2416; }
+.bcmp em.up { color: #2f7a2a; }
+.bcmp em.up i { font-style: normal; font-size: 14px; }
+.bcost { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.bcost .hg { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; font: 700 13px var(--sans); color: #f0dcb4; }
+.bmgr { display: flex; align-items: center; gap: 10px; border: 0; background: none; color: #f0dcb4; cursor: pointer; text-align: left; padding: 0; font-size: 13px; }
+.bmgr small { color: #c9b48a; }
+.nomgr { color: #ff8a70; font: 900 15px var(--kai); display: flex; flex-direction: column; }
+.nomgr small { font: 600 11px var(--sans); color: #c9b48a; }
+.bbtn { display: flex; justify-content: center; gap: 12px; margin-top: auto; }
+.bbtn .b2.glow { min-width: 170px; }
+.reason2 { margin: 0; text-align: center; font-size: 12px; color: #ff8a70; }
+.whyt { font-size: 11px; color: #e9c46a; }
+
+/* ---------- 全屏演出 ---------- */
+.reward2 { position: absolute; inset: 0; z-index: 70; background: radial-gradient(ellipse at 50% 42%, rgba(70,35,10,.85), rgba(5,2,1,.96) 70%); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; cursor: pointer; animation: fadein .3s both; overflow: hidden; }
+.reward2.out { animation: fadeout .3s both; }
+@keyframes fadein { from { opacity: 0 } } @keyframes fadeout { to { opacity: 0 } }
+.reward2 .rays { position: absolute; left: 50%; top: 42%; width: 900px; height: 900px; margin: -450px 0 0 -450px; background: repeating-conic-gradient(from 0deg, rgba(255,214,120,.22) 0 6deg, transparent 6deg 18deg); -webkit-mask: radial-gradient(circle, #000 10%, transparent 60%); mask: radial-gradient(circle, #000 10%, transparent 60%); animation: spin 20s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg) } }
+.reward2 .sparks { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.reward2 .rimg { position: relative; width: 260px; max-height: 300px; object-fit: contain; filter: drop-shadow(0 0 24px rgba(255,200,90,.7)); animation: drop2 .7s .15s cubic-bezier(.2,1.5,.4,1) both; }
+@keyframes drop2 { from { transform: translateY(-80px) scale(.7); opacity: 0 } }
+.reward2 .rtitle { position: relative; width: 330px; height: 88px; font-size: 30px; padding-bottom: 8px; box-sizing: border-box; animation: unroll .5s .5s both; }
+.reward2 .ritems { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 0 16px; }
+.reward2 .ritems .plq { height: 38px; font: 900 15px var(--kai); animation: pop2 .4s cubic-bezier(.2,1.6,.4,1) both; }
+@keyframes pop2 { from { transform: scale(0); opacity: 0 } }
+.reward2 .rseal { position: absolute; right: 40px; bottom: 150px; width: 96px; height: 96px; font-size: 28px; transform: rotate(-10deg); animation: stamp2 .45s 1.7s cubic-bezier(.3,1.8,.5,1) both; }
+@keyframes stamp2 { from { transform: scale(2.6) rotate(-10deg); opacity: 0 } }
+.reward2 .rtip { position: absolute; bottom: 110px; font: 600 12px var(--kai); color: rgba(240,220,180,.6); animation: fadein 1s 2.2s both; }
+
+/* ---------- 事件卡、通用半屏卡也换成器物 ---------- */
+.modal { background: url(../assets/ui2/tex_silk.webp) 0 0 / 200px, var(--silk) !important; border: 0 !important; box-shadow: 0 0 0 4px #1c120d, 0 0 0 6px #6e1a12, 0 0 0 7px #e9c46a88, 0 16px 40px rgba(0,0,0,.6) !important; }
+.modal .btn { background: url(../assets/ui2/tex_plank.webp) 0 0 / 140px !important; color: #f0dcb4 !important; border: 1.5px solid #0d0806 !important; box-shadow: inset 0 0 0 1px #b08a3a66; }
+.modal .btn small { color: #d9c7a3 !important; }
+.modal .ask { background: linear-gradient(#b8382a, #6e1a12) !important; color: #fbe39a !important; }
+.sheet:not(.sheet2) { background: url(../assets/ui2/tex_silk.webp) 0 0 / 200px, var(--silk) !important; border-top: 0 !important; box-shadow: inset 0 3px 0 #1c120d, inset 0 5px 0 #6e1a12, 0 -10px 30px rgba(0,0,0,.5) !important; }
+.scrim { backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+@media (prefers-reduced-motion: reduce) { .reward2 *, .bld .bimg { animation: none !important } }

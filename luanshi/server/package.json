@@ -1,0 +1,10 @@
+{
+  "name": "luanshi-server",
+  "private": true,
+  "type": "module",
+  "description": "《乱世问鼎》第一幕 · 本地演示后端（零依赖）：把前端四个接口契约落到一个内存服务上",
+  "scripts": {
+    "start": "node index.js",
+    "test": "node selftest.js"
+  }
+}

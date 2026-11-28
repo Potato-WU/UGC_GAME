@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>乱世问鼎</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@600;700;900&display=swap">
+<link rel="stylesheet" href="styles/base.css">
+<link rel="stylesheet" href="styles/ui2.css">
+<link rel="stylesheet" href="styles/pages.css">
+<link rel="stylesheet" href="styles/act1.css">
+</head>
+<body>
+<div class="holder" id="holder">
+  <div class="stage" id="stage">
+    <canvas id="world" width="780" height="1688" aria-label="据点地图：可拖动，双指或滚轮缩放，点建筑或空地操作"></canvas>
+    <div id="marks"></div>
+
+    <div class="hud">
+      <button class="lord" id="bLord" aria-label="主公档案（长按 3 秒打开演示时间轴）">
+        <span class="avatar" id="lordFace"><span class="badge">黄</span></span>
+        <span class="lname" id="lname"></span>
+      </button>
+
+      <button class="res" id="bRes" aria-expanded="false" aria-label="资源，点开看更多">
+        <span class="pill" id="pGrain"><img class="ico" alt="粮" src="assets/ui/icon_grain.webp"><span>0</span></span>
+        <span class="pill" id="pCoin"><img class="ico" alt="钱" src="assets/ui/icon_money.webp"><span>0</span></span>
+        <span class="pill" id="pPeople"><img class="ico" alt="众" src="assets/ui/icon_people.webp"><span>0</span></span>
+      </button>
+      <div class="row2">
+        <span class="policy" id="policy" title="政令点：上限 12，每旬恢复 6"></span>
+        <button class="time" id="bTime"><span id="nodeName"></span><span id="xunNo"></span><span id="xunLeft">本旬余 --</span></button>
+        <button class="gauge" id="gDao"><span>道心 <b id="gDaoV">0</b></span><span class="bar"><b id="barDao" style="background:#e8b730"></b></span></button>
+        <button class="gauge" id="gHunt"><span><i id="gHuntL">追剿</i> <b id="gHuntV">0</b></span><span class="bar"><b id="barHunt" style="background:#d2543a"></b></span></button>
+      </div>
+    </div>
+
+    <button class="float altarbtn" id="bAltar" aria-label="道坛（出身专属页）"><img class="ico" alt="" src="assets/ui/icon_dao.webp"><span id="sectBtnL">道坛</span></button>
+    <button class="float adviser" id="bAdviser" aria-label="军师汇报"><span class="avatar" id="advFace"></span><span class="say" id="advSay"></span></button>
+    <button class="float todo" id="bTodo" aria-label="待办事件"><img class="ico" alt="" src="assets/ui/icon_todo.webp"><span class="count" id="todoN" hidden>0</span></button>
+
+    <nav class="tabs" aria-label="主导航">
+      <button aria-current="page" data-tab="据点"><img alt="" src="assets/ui2/nav_base.webp">据点</button>
+      <button data-tab="人才"><img alt="" src="assets/ui2/nav_talent.webp">人才</button>
+      <button data-tab="军队"><img alt="" src="assets/ui2/nav_army.webp">军队</button>
+      <button data-tab="天下"><img alt="" src="assets/ui2/nav_world.webp">天下</button>
+      <button data-tab="军情"><img alt="" src="assets/ui2/nav_intel.webp">军情</button>
+    </nav>
+    <section id="page" class="page2" hidden></section>
+    <div id="layer"></div>
+  </div>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
