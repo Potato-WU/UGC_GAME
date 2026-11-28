@@ -281,7 +281,9 @@ export function openTimeline() {
   const row = hstack([btn('推进一旬', async () => { if (await run(send('demo.clock', { xun: 1 }), '推进一旬')) { closeLayer(); openTimeline() } }, { main: true, h: 38 }), btn('推进三旬', async () => { if (await run(send('demo.clock', { mode: 'auto', untilXun: store.meta.xunIndex + 3 }), '推进三旬')) { closeLayer(); openTimeline() } }, { h: 38 }),
     btn(autoT ? '停止自动' : '自动推进', () => { if (autoT) { clearInterval(autoT); autoT = null } else autoT = setInterval(async () => { if (store.get('player')?.phase === 'ending' || store.get('battle')) { clearInterval(autoT); autoT = null; return } await send('demo.clock', { xun: 1 }) }, 4000); closeLayer(); openTimeline() }, { h: 38 })], 8)
   row.x = 12; row.y = ruler.y + 40; S.body.addChild(row)
-  const tip = para('快照取第二十二节统一目标表中值；④ 之后可切「史实 / 改写」对比。', W, { size: 11, color: 0xd9c08a }); tip.x = 12; tip.y = row.y + 52; S.body.addChild(tip)
+  const spRow = hstack([text('时间流速：', { size: 13, color: 0xf3e3bd, bold: true }), ...[[1, '1× 正常'], [10, '10× 舒适'], [60, '60× 速览']].map(([sp, lb]) => chip(lb, async () => { await run(send('demo.clock', { speed: sp }), '已切至 ' + lb) }, { size: 12 }))], 8)
+  spRow.x = 12; spRow.y = row.y + 48; S.body.addChild(spRow)
+  const tip = para('快照取统一目标表中值；④ 之后可切「史实 / 改写」对比，上方可随时调速不催节奏。', W, { size: 11, color: 0xd9c08a }); tip.x = 12; tip.y = spRow.y + 40; S.body.addChild(tip)
 }
 
 // ===================== 幕终：分岔 + 结算卡 =====================
@@ -324,13 +326,16 @@ const GUIDE = [null,
   { text: '起事后郡里各方都会动：郡图 → 各方里看谁要来、几旬到；怎么应对，到军帐升帐和众人议。', wait: 'ok', target: '军帐' },
   { text: '真打一仗：起事后到郡图点「樊氏坞堡」→ 出兵，选进兵路线，进它的版图布兵、用计、抢三功。征兵、换装在城里的校场和武库。', wait: 'ok', target: '郡图' },
   { text: () => store.get('player')?.phase === 'accum' ? '今日目标（积累期）：① 排满工匠队，把道坛、民居升起来；② 道坛里「暗中编伍」，攒够起事的兵；③ 处理手上的事件，留意告密的风声。起事后再去升帐、攻坞。' : '今日目标：① 升一次帐，挑一个人的话追问到底；② 排满工匠队；③ 攻一次樊家坞，至少破门。做完明天再来，天下大势在史书里看。', wait: 'ok', target: '史书' }]   // 按阶段给（修理顺序 13）
-// 评委速览的五步：十分钟看完核心玩法
+// 评委全功能体验（8 步从容走完所有核心玩法，不赶时间）
 const GUIDE_JUDGE = [null,
-  { text: '评委速览：这是 ② 开仓聚众，你是一县渠帅，手里有兵 600。下面四步带你看完这一幕的核心玩法。', wait: 'ok' },
-  { text: '点「军帐」升帐：谋士、武将会各说各的，还会互相驳。拿竹简追问、拿卷宗传证人对质、递令箭采纳；议定「出兵压服」樊家，帐中记里能直接出兵。', wait: 'ok', target: '军帐' },
-  { text: '右下角的卷轴：事件在现场演——人群走到城门口或粥棚前，问在场的人，走近看三个人。看出来的东西才会解锁带★的办法。', wait: 'event', target: 'todo' },
-  { text: '郡图 → 点「樊氏坞堡」→ 出兵：选进兵路线，在它的版图上布兵、用计，抢破门、夺仓、擒主三功。', wait: 'ok', target: '郡图' },
-  { text: '最后看「史书」：墨字是改不了的天下大势，朱笔是你走出来的支流；节点早来、晚来也盖着印。', wait: 'ok', target: '史书' }]
+  { text: '评委体验模式：已为你备足 800 兵、8000 粮、5000 钱、3000 木石与满政令（默认 10× 舒适流速，点顶栏时间牌可随时调速或跳转任意历史节点）。', wait: 'ok' },
+  { text: '【一 · 城即处境】在城池中点空地建造（如酒坊、武库、民居）或升级现有建筑；城内出现的异常小人（斥候、摘黄巾等）均可点击收进卷宗当证据。', wait: 'ok', target: '城池' },
+  { text: '【二 · 招贤与官职】点「名册」或城中渠帅府/酒坊，体验「门下来投 / 设宴招贤」，查看人才五维、特长与忠诚，并委任管事或军师。', wait: 'ok', target: '名册' },
+  { text: '【三 · 征兵与换装】点城中的「校场」或「武库」，可切换征兵节奏、操练兵种、给道众换装刀盾弓矛并编排部队。', wait: 'ok', target: '城池' },
+  { text: '【四 · 核心亮点：升帐博弈】点「军帐」升帐：军师与县丞各有立场与私心。拿起竹简追问、持卷宗传证人对质、递令箭采纳决议。', wait: 'ok', target: '军帐' },
+  { text: '【五 · 事件现场探查】点右下角卷轴进入事件现场：与在场众人对话并走近探查线索，查出的真相会解锁带 ★ 的隐藏处置办法。', wait: 'event', target: 'todo' },
+  { text: '【六 · 多方局势与攻坞】点「郡图」可切换全郡视角、看「各方」30 股势力自主博弈；点「樊氏坞堡」出兵选路、布兵用计、抢破门/夺仓/擒主三功。', wait: 'ok', target: '郡图' },
+  { text: '【七 · 史书与四分岔结局】点「史书」看不可逆转的墨字大势与你的朱笔支流；点顶栏时间牌可一键跳 ①–⑦ 节点与四种幕终结局（也可点「收起」自由探索）。', wait: 'ok', target: '史书' }]
 let guideBox = null, rectOf = () => null
 let guideFold = false   // 引导卡可以收成左下角一个头像，免得挡建筑（待完善清单 #18）
 export function setupGuide(container, rects) { guideBox = container; rectOf = rects }

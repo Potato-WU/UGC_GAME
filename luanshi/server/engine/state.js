@@ -1450,11 +1450,12 @@ const H = {
     g.pledge = { goal, who: g.hero.name, id: g.hero.id }; return [{ pledge: g.pledge }] },
   'siege.abort': () => { if (!S.siege) return [{}]; S.siege = null; if (S._home) { S.stronghold = S._home; S._home = null } return [{}] },
   'demo.event': ({ cardId }) => { const c = (EVENTS || []).find(e => e.id === cardId) || MAJOR.find(m => m.id === cardId); if (!c) return [null, R('NO', '没有这张卡')]; pushEvent(c, MAJOR.includes(c) ? 'major' : 'small'); return [{ id: S.events[S.events.length - 1].id }] },   // 演示：直接发一张事件卡
-  // 评委速览：从 ② 开局，兵、粮、军师、校场都备好，各方已经有动向可议，时钟 60 倍（1 旬 5 分钟）
+  // 评委全功能体验：从 ② 开局，充裕资源与兵力、军师、校场都备好，各方有动向可议，默认 10 倍舒适节奏（可在时间轴自由调 1x/10x/60x）
   'demo.judge': () => { const name = S.player.name; S = makeSnapshot('n2', S.player.site); const P = S.player; P.name = name
-    P.guide = { step: 1, done: false, judge: true }; P.campPick = false; P.notices = []   // 速览直接进玩法，不弹之前攒下的节点开场与通知
-    for (const [k, v] of Object.entries({ grain: 3000, coin: 1500, soldiers: 600 })) P.res[k] = Math.max(P.res[k] || 0, v)
-    const tr = S.army.troops[0]; tr.units = { daozhong: 250, daodun: 150, maoji: 100, gong: 100 }; P.res.soldiers = 600
+    P.guide = { step: 1, done: false, judge: true }; P.campPick = false; P.notices = []   // 直接进玩法，不弹之前攒下的节点开场与通知
+    for (const [k, v] of Object.entries({ grain: 8000, coin: 5000, wood: 3000, wine: 80, soldiers: 800 })) P.res[k] = Math.max(P.res[k] || 0, v)
+    P.stats.policy = 12
+    const tr = S.army.troops[0]; tr.units = { daozhong: 350, daodun: 200, maoji: 150, gong: 100 }; P.res.soldiers = 800
     if (!S.talents.some(t => t.post === 'advisor')) { const t = S.talents.find(x => x.ref === 'shusheng') || S.talents[0]; if (t) t.post = 'advisor' }
     const camp = S.stronghold.plots.find(p => p.zone === 'camp' && p.state === 'empty'); if (camp && !lvOf('campus')) Object.assign(camp, { state: 'built', key: 'campus', level: 2, locked: 0 })
     if (!S.powers) initPowers()
@@ -1462,8 +1463,8 @@ const H = {
     for (const it of S.powers.intents) it.intel = 'known'
     const c = (EVENTS || []).find(e => e.id === 'G1'); if (c && !S.events.some(e => e.cardId === 'G1')) pushEvent(c)
     gatherEvidence(); makeCouncil(); makeReport()
-    const virtual = now(), real = Date.now(); S.realT0 = real; S.clockOffset = virtual - real; S.speed = 60
-    logIt('评委速览', '从 ② 开仓聚众开局。'); return [{}] },
+    const virtual = now(), real = Date.now(); S.realT0 = real; S.clockOffset = virtual - real; S.speed = 10
+    logIt('评委全功能体验', '从 ② 开仓聚众开局，资源与政令已备足，可在顶栏时间轴自由调速与跳节点。'); return [{}] },
   'demo.clock': ({ xun, mode, untilXun, speed }) => {
     if (speed != null) { const virtual = now(), real = Date.now(); S.realT0 = real; S.clockOffset = virtual - real; S.speed = speed }
     const steps = mode === 'auto' ? Math.max(0, (untilXun ?? S.settledXun + 3) - S.settledXun) : (xun ?? (speed != null ? 0 : 1))

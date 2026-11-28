@@ -28,8 +28,8 @@ export function openOpening(onDone) {
     tappable(c, () => o.playable ? null : toast(o.text)); content.addChild(c)
   })
   const go = btn('下一步：选地方', () => { closeLayer(); openSitePick(onDone) }, { main: true, w: 220, h: 46, size: 17 }); go.x = (VW - go.bw) / 2; go.y = gy + 2 * ch + 10 + 20; content.addChild(go)
-  // 评委速览：直接从 ② 开局，十分钟看完升帐、事件场面、攻坞、史书（全链路试玩：正常节奏评委看不到核心玩法）
-  const judge = btn('评委速览（10 分钟）', async () => { if (await run(send('auth.login', { name: '评委', origin: 'taiping', site: 'xialu' })) && await run(send('demo.judge', {}))) { closeLayer(); onDone?.() } }, { w: 220, h: 40, size: 14 }); judge.x = (VW - judge.bw) / 2; judge.y = go.y + go.bh + 10; content.addChild(judge)
+  // 评委全功能体验：从 ② 开局，充裕资源 + 舒适节奏，完整体验建城、招人、练兵、升帐对质、事件场面、攻坞与史书
+  const judge = btn('评委全功能体验', async () => { if (await run(send('auth.login', { name: '评委', origin: 'taiping', site: 'xialu' })) && await run(send('demo.judge', {}))) { closeLayer(); onDone?.() } }, { w: 220, h: 42, size: 15 }); judge.x = (VW - judge.bw) / 2; judge.y = go.y + go.bh + 10; content.addChild(judge)
   const end = rect(1, 24, 0, { alpha: 0 }); end.y = judge.y + judge.bh; content.addChild(end)
 }
 
