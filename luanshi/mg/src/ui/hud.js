@@ -1,4 +1,4 @@
-// 常驻层：顶栏（头像、资源、政令、时间条、两个仪表）、悬浮按钮（道坛、军师、待办、全城）、底栏五个导航。
+// 常驻层：顶栏（头像、资源、政令、时间条、两个仪表）、悬浮按钮（道坛、军师、待办、全城、升帐）、底栏五个场所。
 import { PIXI, sprite, text, rect } from '../px.js'
 import { store } from '../../../src/store.js'
 import { left, fmt } from '../../../src/time.js'
@@ -14,11 +14,11 @@ export function createHud(VW, VH, safe, H) {
   const pm = new PIXI.Graphics().beginFill(0xffffff).drawCircle(33, 33, 25).endFill(); por.mask = pm; face.addChild(pm, por, ring)
   tappable(face, () => H.onLord?.()); root.addChild(face)
   const nameBox = new PIXI.Container(); nameBox.x = 76; nameBox.y = top + 2; root.addChild(nameBox)
-  const nameT = text('', { size: 15, color: 0xf6e3b4, bold: true }), rankT = text('', { size: 11, color: 0xd9c08a }); rankT.y = 21; nameBox.addChild(nameT, rankT)
+  const nameT = text('', { size: 14, color: 0xf6e3b4, bold: true }), rankT = text('', { size: 11, color: 0xd9c08a }); rankT.y = 21; nameBox.addChild(nameT, rankT)   // 名字区只有 66 宽：名字截四字，位阶不带威望
   // 资源三项
   const resBox = new PIXI.Container(); resBox.y = top + 2; root.addChild(resBox)
   const RES = [['grain', 'grain'], ['coin', 'coin'], ['followers', 'followers']].map(([k, ic], n) => {
-    const c = new PIXI.Container(), w = 86; c.x = VW - 8 - (3 - n) * (w + 4)
+    const c = new PIXI.Container(), w = 78; c.x = VW - 8 - (3 - n) * (w + 4)
     c.addChild(rect(w, 26, 0x2a1a10, { r: 6, alpha: .85, line: [1, 0xb8904a] })); const i = icon(ic, 18); i.x = 4; i.y = 4; c.addChild(i)
     const t = text('0', { size: 13, color: 0xfff1d0, bold: true }); t.x = 26; t.y = 5; c.addChild(t); resBox.addChild(c); c._t = t; c._k = k
     tappable(c, () => H.onRes?.()); return c
@@ -33,14 +33,21 @@ export function createHud(VW, VH, safe, H) {
   // 悬浮：道坛、全城、军师、待办
   const altar = new PIXI.Container(); altar.x = VW - 60; altar.y = top + 82; const ai = sprite('assets/ui/icon_dao.webp', { w: 48, ax: 0, ay: 0 }); altar.addChild(ai); const al = text('道坛', { size: 11, color: 0xfff1d0, bold: true }); const alb = rect(44, 18, 0x8a2a1a, { r: 3 }); alb.x = 2; alb.y = 50; al.x = 24 - al.width / 2; al.y = 51; altar.addChild(alb, al); tappable(altar, () => H.onSect?.()); root.addChild(altar)
   const mapB = new PIXI.Container(); mapB.x = 10; mapB.y = top + 86; mapB.addChild(rect(60, 30, 0x3a2414, { r: 15, alpha: .9, line: [1.5, 0xc9a35a] })); const mapT = text('全城', { size: 14, color: 0xf6e3b4, bold: true }); mapT.x = 30 - mapT.width / 2; mapT.y = 6; mapB.addChild(mapT); tappable(mapB, () => H.onMap?.()); root.addChild(mapB)
+  const hall = new PIXI.Container(); hall.x = 10; hall.y = top + 124; hall.addChild(rect(60, 30, 0x6a1a10, { r: 15, alpha: .92, line: [1.5, 0xe3c27a] })); const hallT = text('升帐', { size: 14, color: 0xfff1d0, bold: true }); hallT.x = 30 - hallT.width / 2; hallT.y = 6; hall.addChild(hallT); tappable(hall, () => H.onCouncil?.()); root.addChild(hall)
   const navH = 72 + safe.bottom
+  // 在别人的版图里（演示：进坞看看）：顶上一条提示 + 回城按钮
+  const visit = new PIXI.Container(); visit.x = 8; visit.y = top + 80; visit.visible = false; root.addChild(visit)
+  { const bg = rect(VW - 16, 40, 0x3a1a10, { r: 6, alpha: .92, line: [1.5, 0xe3c27a] }); const t = text('樊家坞 · 豪强樊氏的坞堡', { size: 14, color: 0xf6e3b4, bold: true }); t.x = 12; t.y = 10
+    const back = new PIXI.Container(); back.addChild(rect(112, 28, 0x8a2a1a, { r: 14, line: [1, 0xe3c27a] })); const bt2 = text('回到我的县城', { size: 13, color: 0xfff1d0, bold: true }); bt2.x = 56 - bt2.width / 2; bt2.y = 5; back.addChild(bt2); back.x = VW - 16 - 120; back.y = 6
+    tappable(back, () => H.onLeave?.()); visit.addChild(bg, t, back) }
   const adv = new PIXI.Container(); adv.x = 8; adv.y = VH - navH - 70; const ar = new PIXI.Graphics().beginFill(0x3a2414).lineStyle(2, 0xc9a35a).drawCircle(30, 30, 29).endFill(); const ap = sprite('assets/ui/por_adviser.webp', { w: 54, ax: .5, ay: .5 }); ap.x = 30; ap.y = 30; const am = new PIXI.Graphics().beginFill(0xffffff).drawCircle(30, 30, 27).endFill(); ap.mask = am; adv.addChild(ar, am, ap)
   const say = new PIXI.Container(); say.x = 66; say.y = 12; adv.addChild(say); tappable(adv, () => H.onAdviser?.()); root.addChild(adv)
   const todo = new PIXI.Container(); todo.x = VW - 70; todo.y = VH - navH - 80; todo.addChild(sprite('assets/ui/icon_todo.webp', { w: 62, ax: 0, ay: 0 })); const badge = new PIXI.Container(); badge.x = 46; const bg = new PIXI.Graphics().beginFill(0xc0301e).lineStyle(1.5, 0xfff1d0).drawCircle(10, 10, 10).endFill(); const bt = text('0', { size: 12, color: 0xffffff, bold: true }); badge.addChild(bg, bt); todo.addChild(badge); tappable(todo, () => H.onTodo?.()); root.addChild(todo)
   // 底栏
   const nav = new PIXI.Container(); nav.y = VH - navH; root.addChild(nav)
   nav.addChild(rect(VW, navH, 0x2a1810)); const navLine = rect(VW, 3, 0x8a2a1a); nav.addChild(navLine)
-  const TABS = [['据点', 'nav_base'], ['人才', 'nav_talent'], ['军队', 'nav_army'], ['天下', 'nav_world'], ['军情', 'nav_intel']]
+  // 底栏按场所分（玩法呈现设计第九、十三节）：城池 / 军帐 / 郡图 / 名册 / 史书
+  const TABS = [['城池', 'nav_base'], ['军帐', 'nav_tent'], ['郡图', 'nav_world'], ['名册', 'nav_talent'], ['史书', 'nav_chronicle']]
   const bw = (VW - 12) / 5, tabs = TABS.map(([name, img], n) => {
     const c = new PIXI.Container(); c.x = 6 + n * bw; c.y = 6
     const bgOn = rect(bw - 4, 62, 0x8a2a1a, { r: 6, line: [1.5, 0xe3c27a] }), bgOff = rect(bw - 4, 62, 0x4a2e1a, { r: 6, line: [1, 0x7a5a30] })
@@ -49,12 +56,12 @@ export function createHud(VW, VH, safe, H) {
     const dot = new PIXI.Graphics().beginFill(0xd23a2a).lineStyle(1, 0xfff1d0).drawCircle(0, 0, 5).endFill(); dot.x = bw - 14; dot.y = 8; dot.visible = false
     c.addChild(bgOff, bgOn, im, t, dot); c._on = bgOn; c._dot = dot; tappable(c, () => H.onTab?.(name)); nav.addChild(c); return c
   })
-  let cur = '据点', sayText = ''
-  function setTab(name) { cur = name; tabs.forEach((c, n) => { c._on.visible = TABS[n][0] === name }); for (const f of [altar, mapB, adv, todo]) f.visible = name === '据点' }
-  setTab('据点')
+  let cur = '城池', sayText = ''
+  function setTab(name) { cur = name; tabs.forEach((c, n) => { c._on.visible = TABS[n][0] === name }); for (const f of [altar, mapB, adv, todo, hall]) f.visible = name === '城池' }
+  setTab('城池')
   function update() {
-    const P = store.get('player'), m = store.meta; if (!P) { root.visible = false; return } root.visible = true
-    nameT.text = P.name; rankT.text = `${P.phase === 'accum' ? '乡帅' : P.rank} · 威望 ${nf(P.stats.prestige)}`
+    const P = store.get('player'), m = store.meta; if (!P || store.get('siege')) { root.visible = false; return } root.visible = true   // 攻坞时整屏让给战场
+    nameT.text = P.name.length > 4 ? P.name.slice(0, 4) : P.name; rankT.text = P.phase === 'accum' ? '乡帅' : P.rank
     for (const c of RES) c._t.text = nf(P.res[c._k])
     polT.text = `令 ${n1(P.stats.policy)}/12`
     const l = left(m.nextXunAt)
@@ -65,8 +72,9 @@ export function createHud(VW, VH, safe, H) {
     const n = (store.get('events')?.pending || []).length; badge.visible = n > 0; bt.text = String(n); bt.x = 10 - bt.width / 2; bt.y = 10 - bt.height / 2
     const s = store.get('advisor')?.headline || ''
     if (s !== sayText) { sayText = s; say.removeChildren(); if (s) { const t = text(s, { size: 12, color: C.ink, wrap: 200 }); const b = rect(t.width + 16, t.height + 10, 0xf6ead0, { r: 8, line: [1, 0x8a6a3a] }); t.x = 8; t.y = 5; say.addChild(b, t) } }
-    tabs[4]._dot.visible = n > 0
-    altar.visible = cur === '据点'; mapB.visible = cur === '据点'; adv.visible = cur === '据点'; todo.visible = cur === '据点'
+    tabs[1]._dot.visible = n > 0
+    const away = store.get('stronghold')?.kind === 'wubao'   // 在别人的版图里：收起只对自己城有用的东西
+    altar.visible = cur === '城池' && !away; mapB.visible = cur === '城池'; hall.visible = cur === '城池' && P.phase !== 'accum' && !away; adv.visible = cur === '城池' && !away; todo.visible = cur === '城池' && !away; visit.visible = cur === '城池' && away; if (away) mapB.y = top + 128; else mapB.y = top + 86
   }
   // 引导高亮用：按名字取屏幕上的位置
   const rectOf = name => { const b = name === 'res' ? resBox : name === 'todo' ? todo : name === 'adviser' ? adv : tabs[TABS.findIndex(t => t[0] === name)]; if (!b) return null; const g = b.getBounds(), k = root.parent?.scale?.x || 1; return { x: g.x / k, y: g.y / k, w: g.width / k, h: g.height / k } }

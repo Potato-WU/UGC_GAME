@@ -1,33 +1,44 @@
 // 郡图（Pixi 绘制）：配置里的 countyMap（0–100 投影坐标）画山、河、路、县城、关隘。只画。
-import { PIXI, text } from '../px.js'
-const inPoly = (x, y, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c } return c }
+import { PIXI, text, tex, ready } from '../px.js'
 export function view(z, c) { const w = 100 / z, x0 = Math.max(0, Math.min(100 - w, c[0] - w / 2)), y0 = Math.max(0, Math.min(100 - w, c[1] - w / 2)); return { z, x0, y0, w } }
 export const project = (pt, V, size) => [(pt[0] - V.x0) / V.w * size, (pt[1] - V.y0) / V.w * size]
+// 底图是构建期渲染的地势图（tools/gen_relief.py：山体阴影、林木、农田、河、路），这里只叠县城、关隘和地名
+export const RELIEF = 'assets/ui/map_county_relief.webp'
 export function drawCountyMap(cm, V, size) {
-  const root = new PIXI.Container(), P = p => project(p, V, size), k = size / 100 * V.z / 3.4   // 线宽、字号随缩放
-  const g = new PIXI.Graphics(); g.beginFill(0xe9dcbc).drawRect(0, 0, size, size).endFill(); root.addChild(g)
+  const root = new PIXI.Container(), P = p => project(p, V, size)
+  const g = new PIXI.Graphics(); g.beginFill(0xc9c08a).drawRect(0, 0, size, size).endFill(); root.addChild(g)
   const m = new PIXI.Graphics().beginFill(0xffffff).drawRect(0, 0, size, size).endFill(); root.addChild(m); root.mask = m
-  for (const mt of cm.mountains) {
-    const pts = mt.poly.map(P).flat(); g.beginFill(mt.kind === 'high' ? 0x786240 : 0x8c8046, mt.kind === 'high' ? .28 : .2).drawPolygon(pts).endFill()
-    const step = mt.kind === 'high' ? 2.6 : 3.4
-    g.lineStyle(Math.max(.8, 1.1 * k), 0x6b5230, .75)
-    for (let y = 1; y < 100; y += step) for (let x = 1 + (Math.round(y / step) % 2) * step / 2; x < 100; x += step) {
-      if (x < V.x0 - 3 || x > V.x0 + V.w + 3 || y < V.y0 - 3 || y > V.y0 + V.w + 3 || !inPoly(x, y, mt.poly)) continue
-      const [a, b] = P([x - 1, y + .5]), [c2, d] = P([x, y - .9]), [e, f] = P([x + 1, y + .5]); g.moveTo(a, b).lineTo(c2, d).lineTo(e, f)
-    }
-    g.lineStyle(0)
+  const bg = new PIXI.Sprite(PIXI.Texture.EMPTY), full = size * 100 / V.w
+  const put = t => { if (!t || bg.destroyed) return; bg.texture = t; bg.width = bg.height = full; bg.x = -V.x0 / V.w * size; bg.y = -V.y0 / V.w * size }
+  root.addChild(bg); const t0 = ready.get(RELIEF); if (t0) put(t0); else tex(RELIEF).then(put)
+  const ov = new PIXI.Graphics(); root.addChild(ov)
+  const lab = (s, x, y, sz, color, stroke = 0xf3ead2) => { const t = text(s, { size: sz, color, bold: true, stroke: [stroke, 3] }); t.x = x - t.width / 2; t.y = y; root.addChild(t); return t }
+  for (const mt of cm.mountains) { const [x, y] = P(mt.label); const t = lab(mt.name, x, y - 8, mt.kind === 'high' ? 14 : 11, 0x3a2a14, 0xe8dcbc); t.alpha = .9; t.style.letterSpacing = mt.kind === 'high' ? 4 : 2 }
+  for (const r of cm.rivers) { const [x, y] = P(r.pts[Math.floor(r.pts.length / 2)]); const t = lab(r.name, x + 12, y - 6, 10, 0x1f4f5e, 0xdfe8e0); t.alpha = .9 }
+  for (const t of cm.towns) {     // 县城：带阴影的小城郭
+    const [x, y] = P(t.at), s = t.big ? 11 : 8
+    ov.beginFill(0x000000, .28).drawRect(x - s / 2 + 2, y - s / 2 + 2, s, s).endFill()
+    ov.beginFill(0xd8c8a0).lineStyle(1.4, 0x3b2416).drawRect(x - s / 2, y - s / 2, s, s).endFill()
+    ov.lineStyle(1, 0x3b2416, .8).drawRect(x - s / 4, y - s / 4, s / 2, s / 2).lineStyle(0)
+    lab(t.name, x, y + s / 2 + 2, t.big ? 13 : 11, 0x2a180c)
   }
-  for (const r of cm.rivers) { g.lineStyle(Math.max(1.5, 2.4 * k), 0x5f8fa0, .85); r.pts.map(P).forEach(([x, y], n) => n ? g.lineTo(x, y) : g.moveTo(x, y)) }
-  for (const r of cm.roads) {
-    g.lineStyle(Math.max(1, (r.main ? 1.8 : 1.1) * k), r.main ? 0x8a3a1e : 0x8a6a3a, .85)
-    const pts = r.pts.map(P)
-    for (let n = 1; n < pts.length; n++) { const [x0, y0] = pts[n - 1], [x1, y1] = pts[n], L = Math.hypot(x1 - x0, y1 - y0), dash = 5, gap = 3; for (let t = 0; t < L; t += dash + gap) { const a = t / L, b = Math.min(1, (t + dash) / L); g.moveTo(x0 + (x1 - x0) * a, y0 + (y1 - y0) * a).lineTo(x0 + (x1 - x0) * b, y0 + (y1 - y0) * b) } }
-  }
-  g.lineStyle(0)
-  const lab = (s, x, y, size2, color) => { const t = text(s, { size: size2, color, bold: true }); t.x = x - t.width / 2; t.y = y; root.addChild(t) }
-  for (const mt of cm.mountains) { const [x, y] = P(mt.label); lab(mt.name, x, y - 8, mt.kind === 'high' ? 13 : 11, 0x5b3a1e) }
-  for (const r of cm.rivers) { const [x, y] = P(r.pts[Math.floor(r.pts.length / 2)]); lab(r.name, x + 12, y - 6, 10, 0x3f6f80) }
-  for (const t of cm.towns) { const [x, y] = P(t.at), s = t.big ? 9 : 7; g.beginFill(0xefe2c2).lineStyle(1.2, 0x4a2c14).drawRect(x - s / 2, y - s / 2, s, s).endFill().lineStyle(0); lab(t.name, x, y + 5, t.big ? 12 : 10, 0x3b2416) }
-  for (const p of cm.passes) { const [x, y] = P(p.at); g.lineStyle(1.8, 0xa32b1f).moveTo(x - 5, y - 2).lineTo(x, y + 3).lineTo(x + 5, y - 2).lineStyle(0); lab(p.name, x, y - 16, 10, 0xa32b1f) }
+  for (const p of cm.passes) { const [x, y] = P(p.at); ov.lineStyle(2.2, 0xa32b1f).moveTo(x - 6, y - 2).lineTo(x, y + 4).lineTo(x + 6, y - 2).lineStyle(0); lab(p.name, x, y - 17, 10, 0x8a1f14) }
   return root
 }
+// 六角格（R-23-81）：按地形上色；fog = { c: [x, y], r } 之外压暗（战争迷雾）
+const HEX_COL = { g: [0xb0281c, .18] }   // 地形已画在底图上，格子只标关隘
+export function drawHex(hex, V, size, fog) {
+  const g = new PIXI.Graphics(), k = size / V.w, R = hex.R * k
+  for (let r = 0; r < hex.rows; r++) for (let q = 0; q < hex.cols; q++) {
+    const x = hex.R * 1.5 * q, y = hex.R * Math.sqrt(3) * (r + (q % 2 ? .5 : 0))
+    if (x < V.x0 - 3 || y < V.y0 - 3 || x > V.x0 + V.w + 3 || y > V.y0 + V.w + 3) continue
+    const t = hex.t[r * hex.cols + q], col = HEX_COL[t], cx = (x - V.x0) * k, cy = (y - V.y0) * k
+    const pts = []; for (let a = 0; a < 6; a++) { const ang = Math.PI / 3 * a; pts.push(cx + R * .98 * Math.cos(ang), cy + R * .98 * Math.sin(ang)) }
+    const dark = fog && Math.hypot(x - fog.c[0], y - fog.c[1]) > fog.r
+    if (col) g.beginFill(col[0], col[1]).drawPolygon(pts).endFill()
+    if (dark) g.beginFill(0x1e2018, .38).drawPolygon(pts).endFill()
+    g.lineStyle(.6, 0xf3ead2, dark ? .06 : .16).drawPolygon(pts).lineStyle(0)
+  }
+  return g
+}
+export const hexCenter = (hex, i) => { const q = i % hex.cols, r = Math.floor(i / hex.cols); return [hex.R * 1.5 * q, hex.R * Math.sqrt(3) * (r + (q % 2 ? .5 : 0))] }

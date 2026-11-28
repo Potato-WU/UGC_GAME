@@ -27,13 +27,14 @@ export function createWorld(app, { VW, VH, hooks }) {
   let L = null, key = '', world = null, overview = null, ovSprite = null, chunks = new Map(), decorB = new Map(), decorS = new Map(), fabric = [], fabricSig = '', plotSig = '', plotS = [], walkers = [], walkS = [], anomS = []
   let cam = { x: 0, y: 0 }, zoom = STREET, clock = 0, anim = null, lastMarks = ''
   const markItems = [], labelItems = []
+  let hide = null, nodeSig = '', nodeS = []   // 攻坞时：被毁的墙段、建筑不画（由战斗层给一个判断函数）
 
   // ---------- 镜头 ----------
   const clampCam = () => { if (!world) return; const vw = VW / zoom, vh = VH / zoom; cam.x = Math.max(world.x0 - vw * .3, Math.min(world.x1 - vw * .7, cam.x)); cam.y = Math.max(world.y0 - vh * .3, Math.min(world.y1 - vh * .7, cam.y)) }
   const setZoom = (z, sx, sy) => { const nz = Math.max(ZMIN, Math.min(ZMAX, z)), wx = cam.x + sx / zoom, wy = cam.y + sy / zoom; zoom = nz; cam.x = wx - sx / zoom; cam.y = wy - sy / zoom; clampCam() }
   const focus = (i, j, z) => { if (z) zoom = z; const c = C.center(i, j); cam.x = c.x - VW / 2 / zoom; cam.y = c.y - VH / 2 / zoom; clampCam() }
   const zoomTo = (z, i, j) => { const c = C.center(i, j); anim = { z0: zoom, z1: z, x0: cam.x + VW / 2 / zoom, y0: cam.y + VH / 2 / zoom, x1: c.x, y1: c.y, t0: performance.now() } }
-  const cityView = (anim2) => { const Cc = L.city || { i: 0, j: 0, w: L.n, h: L.n }, z = Math.max(ZMIN, (VW - 20) / ((Cc.w + Cc.h) * TW / 2 + 6 * TW)); anim2 ? zoomTo(z, Cc.i + Cc.w / 2, Cc.j + Cc.h / 2 + 4) : focus(Cc.i + Cc.w / 2, Cc.j + Cc.h / 2 + 4, z) }
+  const cityView = (anim2) => { const Cc = L.city || L.frame || { i: 0, j: 0, w: L.n, h: L.n }, z = Math.max(ZMIN, (VW - 20) / ((Cc.w + Cc.h) * TW / 2 + 6 * TW)); anim2 ? zoomTo(z, Cc.i + Cc.w / 2, Cc.j + Cc.h / 2 + 4) : focus(Cc.i + Cc.w / 2, Cc.j + Cc.h / 2 + 4, z) }
 
   // ---------- 输入 ----------
   const pts = new Map(); let drag = null, pinch = null
@@ -45,6 +46,7 @@ export function createWorld(app, { VW, VH, hooks }) {
   function tap(p) {
     const s = store.get('stronghold'); if (!s || !L) return
     const wx = cam.x + p.x / zoom, wy = cam.y + p.y / zoom
+    if (hooks.onGround) { const g0 = C.toGrid(wx, wy), g = C.toGrid(wx, wy + C.liftOf(g0.i, g0.j)); if (hooks.onGround(g.i, g.j)) return }
     if (zoom < OVERVIEW) { const g = C.toGrid(wx, wy); return zoomTo(STREET, g.i, g.j) }
     const all = [...s.plots, ...s.fields].map(pl => { const b = C.toWorld(pl.i + pl.size, pl.j + pl.size); b.y -= C.plotLift(pl); return { pl, bx: b.x, by: b.y } })
     const hits = all.filter(({ pl, bx, by }) => { const h = pl.state === 'built' ? 40 + pl.size * 50 : 60; return Math.abs(wx - bx) < TW * pl.size * .48 && wy < by && wy > by - TH * pl.size - (h - 60) })
@@ -53,8 +55,9 @@ export function createWorld(app, { VW, VH, hooks }) {
 
   // ---------- 载入版图 ----------
   async function load(Lx) {
+    world = null   // 换版图要等贴图：这段时间每帧的绘制先停，免得用旧版图的景物表建出精灵、留在新图上
     L = Lx; key = L.key + (L.site || ''); C.setHeights(L)
-    ground.removeChildren(); objs.removeChildren(); chunks = new Map(); decorS = new Map(); fabric = []; fabricSig = ''; plotSig = ''; plotS = []; walkS = []; anomS = []; lastMarks = ''
+    nodeSig = ''; nodeS = []; ground.removeChildren(); objs.removeChildren(); chunks = new Map(); decorS = new Map(); fabric = []; fabricSig = ''; plotSig = ''; plotS = []; walkS = []; anomS = []; lastMarks = ''
     const T = {}; for (const k of ['grass', 'dirt', 'field', 'water']) { const t = await tex(`assets/kit/tex_${k}.webp`); T[k] = t?.baseTexture?.resource?.source || null }
     C.setGroundTex(T)
     const N = L.n + PAD * 2, a = C.toWorld(-PAD, L.n + PAD), b = C.toWorld(L.n + PAD, -PAD), c = C.toWorld(L.n + PAD, L.n + PAD), d = C.toWorld(-PAD, -PAD)
@@ -62,13 +65,14 @@ export function createWorld(app, { VW, VH, hooks }) {
     ovSprite = new PIXI.Sprite(texFrom(overview.canvas)); Object.assign(ovSprite, { x: overview.x, y: overview.y, width: overview.w, height: overview.h }); ground.addChild(ovSprite)
     world = { x0: a.x, x1: b.x, y0: d.y - 300, y1: c.y }
     decorB = C.makeDecor(L); walkers = C.makeWalkers(L)
+    for (const arr of decorS.values()) arr.forEach(x => x.destroy()); decorS = new Map()
     setting('startView') === 'city' ? cityView() : focus(L.camera.i, L.camera.j, STREET)
   }
 
   // ---------- 精灵 ----------
   const SKEY = it => it.kind === 'decor' || it.kind === 'fab' ? C.kitSrc(it.k) : it.src
-  function mkItem(it) {
-    const s = sprite(C.kitSrc(it.k), { w: (C.SIZE[it.k] || 60) * (it.sc || 1), flip: it.flip, alpha: it.alpha ?? (it.far ? .85 : 1) })
+  function mkItem(it) {   // 坞堡里的门楼和旗换成豪强的青黑旗
+    const s = sprite(L?.key === 'wubao' && (it.k === 'gatetower' || it.k === 'flag_yellow') ? `assets/kit/${it.k}_g.webp` : C.kitSrc(it.k), { w: (C.SIZE[it.k] || 60) * (it.sc || 1), flip: it.flip, alpha: it.alpha ?? (it.far ? .85 : 1) })
     s.x = it.x; s.y = it.y; s.zIndex = it.sy ?? it.y; s._it = it; return s
   }
   function plotSprites(p) {
@@ -106,7 +110,8 @@ export function createWorld(app, { VW, VH, hooks }) {
       if (p.state === 'ruin') { const w = (s.wards || []).find(x => x.id === p.ward); if (w && w.state !== 'pacified') continue; add(cx, cy - 20, pill('破屋 · 可拆'), () => hooks.onPlot?.(p)); continue }
       if (p.state !== 'built' || p.key === 'farm' || p.key === 'caiyuan') continue
       const need = C.STEWARD.has(p.key) && !p.stewardId
-      const n = pill(`${bName(p.key)} ${p.level} 级`, { size: 10 }); if (need) { const dot = new PIXI.Graphics().beginFill(0xd23a2a).drawCircle(0, 0, 4).endFill(); dot.x = n.width - 2; dot.y = 2; n.addChild(dot) }
+      // 别人的版图（坞堡）用它自己的建筑名，不显示缺管事
+      const n = pill(p.name ? p.name : `${bName(p.key)} ${p.level} 级`, { size: 10 }); if (need && !p.name) { const dot = new PIXI.Graphics().beginFill(0xd23a2a).drawCircle(0, 0, 4).endFill(); dot.x = n.width - 2; dot.y = 2; n.addChild(dot) }
       add(cx, cy - tall + 18, n, C.VIRTUAL.has(p.zone) ? () => hooks.onPlot?.(p) : null)
     }
     for (const w of L.wards || []) {
@@ -175,13 +180,14 @@ export function createWorld(app, { VW, VH, hooks }) {
       const k = bi + ',' + bj; live.add(k)
       if (!decorS.has(k)) { const arr = (decorB.get(k) || []).map(mkItem); arr.forEach(x => objs.addChild(x)); decorS.set(k, arr) }
     }
-    for (const [k, arr] of decorS) { const on = live.has(k); for (const sp of arr) { sp.visible = on && (!far || sp._it.major || sp._it.far) && inView(sp._it) } }
+    for (const [k, arr] of decorS) { const on = live.has(k); for (const sp of arr) { sp.visible = on && (!far || sp._it.major || sp._it.far) && inView(sp._it) && !(hide && hide(sp)) } }
     // 城市肌理
     const fs = C.fabricSignature(s); if (fs !== fabricSig) { fabricSig = fs; fabric.forEach(x => x.destroy()); fabric = []; for (const arr of C.makeFabric(L, s).values()) for (const it of arr) { const sp = mkItem(it); objs.addChild(sp); fabric.push(sp) } }
     for (const sp of fabric) sp.visible = inView(sp._it)
     // 地块
     const ps = JSON.stringify([...s.plots, ...s.fields].map(p => [p.id, p.state, p.key, p.level, !!p.dueAt, p.locked]))
-    if (ps !== plotSig) { plotSig = ps; plotS.forEach(x => x.destroy()); plotS = []; for (const p of [...s.plots, ...s.fields]) for (const sp of plotSprites(p)) { objs.addChild(sp); plotS.push(sp) } }
+    if (ps !== plotSig) { plotSig = ps; plotS.forEach(x => x.destroy()); plotS = []; for (const p of [...s.plots, ...s.fields]) for (const sp of plotSprites(p)) { sp._pid = p.id; objs.addChild(sp); plotS.push(sp) } }
+    if (hide) for (const sp of plotS) sp.visible = !hide(sp)
     // 摇动（树、旗、庄稼）
     const sway = !reduced() && !far
     for (const arr of [fabric, ...[...live].map(k => decorS.get(k) || [])]) for (const sp of arr) { const it = sp._it, sw = C.SWAY[it.k]; if (sw && sp.visible) sp.skew.x = sway ? -(Math.sin(clock * 1.6 + it.ph) * sw + Math.sin(clock * 3.1 + it.ph) * sw * .35) : 0 }
@@ -198,13 +204,24 @@ export function createWorld(app, { VW, VH, hooks }) {
     // 异常小人
     anomS.forEach(x => x.destroy()); anomS = []
     if (!far) for (const a of s.anomalies || []) { const c = anomalyPos(a); const sp = sprite(a.kind === 'guard' ? 'assets/people/follower_guard.webp' : `assets/kit/${a.kind}.webp`, { w: a.kind === 'guard' ? 40 : (C.SIZE[a.kind] || 30) }); sp.x = c.x; sp.y = c.y; sp.zIndex = c.y; objs.addChild(sp); anomS.push(sp) }
+    // 城池随节点变（待完善清单 #17）：起事后城门插黄旗，⑤ 换白幡，②–④ 城外搭流民棚，⑦ 城外起烟
+    const nsig = L.key + ':' + (store.meta.node?.id || 0)
+    if (nsig !== nodeSig) { nodeSig = nsig; nodeS.forEach(x => x.destroy()); nodeS = []
+      const nid = store.meta.node?.id || 0, put = (src, i, j, w, a = 1) => { const c = C.toW(i, j), sp = sprite(src, { w, alpha: a }); sp.x = c.x; sp.y = c.y; sp.zIndex = c.y; objs.addChild(sp); nodeS.push(sp) }
+      if (L.key === 'county' && nid >= 1) for (const G of L.gates || []) {
+        const o = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] }[G.dir] || [0, 1], side = [o[1], o[0]]
+        for (const k of [-1.3, 1.3]) put(`assets/kit/${nid === 5 || nid === 6 ? 'flag_white' : 'flag_yellow'}.webp`, G.i + o[0] * 1.2 + side[0] * k, G.j + o[1] * 1.2 + side[1] * k, 44)
+        if (nid >= 2 && nid <= 4 && (G.dir === 's' || G.dir === 'e')) { put('assets/kit/b_shelter.webp', G.i + o[0] * 3.5 + side[0] * 2, G.j + o[1] * 3.5 + side[1] * 2, 110); put('assets/kit/b_shelter.webp', G.i + o[0] * 4.2 - side[0] * 2.2, G.j + o[1] * 4.2 - side[1] * 2.2, 100); put('assets/kit/queue.webp', G.i + o[0] * 3, G.j + o[1] * 3, 70) }
+        if (nid >= 7) put('assets/kit/smoke.webp', G.i + o[0] * 5, G.j + o[1] * 5, 120, .8)
+      } }
     // 覆盖层：季节、白幡（⑤）
     const nodeId = store.meta.node?.id || 0, se = C.season(nodeId)
     tint.tint = nodeId === 5 ? 0x46556e : se === '冬' ? 0xd6e2f0 : se === '秋' ? 0xd68c28 : 0xffffff; tint.alpha = nodeId === 5 ? .18 : se === '冬' ? .16 : se === '秋' ? .09 : 0
     buildMarks(s); placeMarks()
   }
   onSetting(k => { lastMarks = ''; if (k === 'quality') { for (const c of chunks.values()) c.destroy({ texture: true, baseTexture: true }); chunks = new Map() } })
-  return { root, tick, focus, zoomTo, cityView: () => L && cityView(true), isFar: () => zoom < OVERVIEW, camera: () => ({ zoom, ...cam }), layout: () => L }
+  return { root, tick, focus, zoomTo, cityView: () => L && cityView(true), isFar: () => zoom < OVERVIEW, camera: () => ({ zoom, ...cam }), layout: () => L, ready: () => !!world,
+    objs, hooks, setHide: f => { hide = f; lastMarks = '' }, marksLayer: marks }
 }
 
 function skyTex(w, h) { const c = offscreen(4, 256), g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#d9dcc4'); gr.addColorStop(.5, '#a9b57a'); gr.addColorStop(1, '#8a9c58'); g.fillStyle = gr; g.fillRect(0, 0, 4, 256); const t = texFrom(c); const s = new PIXI.Texture(t.baseTexture); return s }

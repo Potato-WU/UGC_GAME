@@ -4,18 +4,67 @@ import { store } from '../../../src/store.js'
 import { send, quote, config } from '../../../src/api/index.js'
 import { left, fmt } from '../../../src/time.js'
 import { C, nf, n1, btn, sheet, closeLayer, toast, run, tappable, view, paper, scroller, icon, reasonText, hstack } from './kit.js'
+import { openRecruit, openRefit, openSect, openDefense, openDrawer } from './overlays.js'
 const cfg = () => config()
 const B = k => cfg().buildings.find(b => b.key === k)
 const tal = id => store.get('talent')?.roster.find(t => t.id === id)
 const TIER = b => b.tier ? '一二三四五'[b.tier - 1] + '阶' : '中枢'
 const imgOf = (k, lv = 1) => k === 'fu' ? 'assets/buildings/b_fu_L.webp' : k === 'chapel' ? `assets/buildings/b_chapel${lv >= 3 ? '_3' : ''}.webp` : `assets/buildings/b_${k}${lv >= 5 && ['shanzhai', 'tan', 'campus', 'gate', 'smith', 'granary', 'house', 'market', 'tower', 'hospital'].includes(k) ? '_5' : ''}.webp`
 export const later = name => toast(`「${name}」在下一批迁移到小游戏版`)
+// ---------- 建筑里能做的事（玩法呈现：动作长在建筑上，不在功能页里） ----------
+// 校场：征兵、操练、换装、编队；武库：换装、军械；酒坊、客舍：招人、宴请、犒军；道坛、道堂、藏兵窖：符水、布道、编伍；
+// 官仓、府库：库存与收支；城门、箭楼、渠帅府：守城预案。还没有酒坊、客舍时，招人在中枢（道堂 / 渠帅府）。
+const CONSCRIPT = { stop: '停征', normal: '常征', urgent: '急征' }
+function placeActions(p, w) {
+  const P = store.get('player'), St = store.get('stronghold'), has = k => St.plots.some(x => x.key === k && x.state === 'built')
+  const A = store.get('army'), items = []
+  const act = (title, sub, fn, { dis = false } = {}) => { const c = new PIXI.Container(), bw = (w - 16) / 3, bh = 74
+    c.addChild(paper(bw, bh, { r: 6, tone: 'lacquer', line: 0xc9a35a })); const t1 = text(title, { size: 16, color: 0xfff1d0, bold: true }); t1.x = bw / 2 - t1.width / 2; t1.y = 12
+    const t2 = text(sub, { size: 11, color: 0xd9c08a, wrap: bw - 10, align: 'center' }); t2.x = bw / 2 - t2.width / 2; t2.y = 40; c.addChild(t1, t2); c.bw = bw; c.bh = bh
+    if (dis) c.alpha = .5; return tappable(c, () => { if (dis) return; closeLayer(); fn() }) }
+  const recruitHere = ['jiufang', 'keshe'].includes(p.key) || (['chapel', 'fu'].includes(p.key) && !has('jiufang') && !has('keshe'))
+  if (recruitHere) items.push(act(p.key === 'jiufang' ? '设宴招贤' : p.key === 'keshe' ? '延客' : '门下来投', '看谁来投奔', () => openRecruit('投奔')))
+  if (p.key === 'jiufang') { items.push(act('宴请众人', '全员忠诚 +5 · 酒 20', async () => { await run(send('talent.banquet', {}), '设宴：全员忠诚 +5') }, { dis: (P.res.wine || 0) < 20 }))
+    const need = Math.max(1, Math.ceil((P.res.soldiers || 0) / 100)); items.push(act('犒军', `军纪 +5 · 酒 ${need} 坛`, async () => { await run(send('army.feast', {}), '犒军：军纪 +5、道心 +2') }, { dis: (P.res.wine || 0) < need })) }
+  if (['tan', 'chapel', 'hidepit'].includes(p.key)) items.push(act(p.key === 'hidepit' ? '暗中编伍' : '符水 · 布道', p.key === 'hidepit' ? '起事时转为道众' : '传道、聚信众', () => openSect()))
+  if (p.key === 'campus' && P.phase !== 'accum') {
+    items.push(act('换装练兵', '道众换刀盾弓矛', () => openRefit()))
+    items.push(act('点将编营', '谁带哪一营', () => globalThis.__mg?.showPage?.('名册', '部队')))
+  }
+  if (p.key === 'wuku' || p.key === 'smith') items.push(act('换装练兵', `库里兵器 ${nf(A.stock.weapon)} 件`, () => openRefit()))
+  if (['granary', 'fuku'].includes(p.key)) items.push(act('库存收支', `粮够吃 ${P.grainXun ?? '—'} 旬`, () => openDrawer()))
+  if (['fu', 'gate', 'tower'].includes(p.key) && P.phase !== 'accum') items.push(act('守城预案', '你不在时怎么守', () => openDefense()))
+  const box = new PIXI.Container(); let y = 0
+  if (items.length) { const row = hstack(items.slice(0, 3), 8); box.addChild(row); y = 82; if (items.length > 3) { const r2 = hstack(items.slice(3), 8); r2.y = y; box.addChild(r2); y += 82 } }
+  // 校场里直接改征兵和操练
+  if (p.key === 'campus' && P.phase !== 'accum') {
+    const lab = text('征兵', { size: 13, color: 0xf3e3bd, bold: true }); lab.y = y; box.addChild(lab)
+    const ch = hstack(Object.entries(CONSCRIPT).map(([k, v]) => btn(v + (A.conscript === k ? ' ✓' : ''), async () => { if (await run(send('army.conscript', { mode: k }), '征兵改为' + v)) { closeLayer(); openPlot(p) } }, { h: 32, size: 13, main: A.conscript === k })), 8); ch.x = 44; ch.y = y - 6; box.addChild(ch); y += 38
+    const units = cfg().units.filter(u => Object.values(A.troops).some(t => (t.units[u.key] || 0) > 0))
+    if (units.length) { const l2 = text(`操练（上限 ${A.drillCap} 级）`, { size: 13, color: 0xf3e3bd, bold: true }); l2.y = y; box.addChild(l2); y += 22
+      const drs = units.slice(0, 6).map(u => btn(`${u.name} ${A.drill[u.key] || 1}级`, async () => { const e = await run(send('army.drill', { unit: u.key })); if (e) { toast(`${u.name}操练到 ${e.data.level} 级`); closeLayer(); openPlot(p) } }, { h: 32, size: 12, dis: (A.drill[u.key] || 1) >= A.drillCap }))
+      for (let i = 0; i < drs.length; i += 3) { const dr = hstack(drs.slice(i, i + 3), 6); dr.y = y; box.addChild(dr); y += 38 } }   // 一排三个，不出界
+  }
+  return box.children.length ? box : null
+}
 
 export async function openPlot(p) {
+  if (store.get('stronghold')?.kind === 'wubao') return wubaoCard(p)   // 别人的坞堡：只看，不能建
   if (p.state === 'ruin') return demolish(p)
   if (p.state === 'empty') return buildPanel(p)
   if (p.state === 'building' || p.state === 'demolishing') return working(p)
   return buildingCard(p)
+}
+// 坞堡里的建筑在攻守中的作用（战斗设计_攻入版图 第八节第 3 条）
+const WUBAO_ROLE = { tower: '五层望楼，坞里看得最远的地方。有它在，樊家能提前看见来敌、按你的主攻方向调兵；拔了它，守军只守眼前。', jingtang: '樊氏宗族祠堂。烧了它，樊家士气大跌；但你在全郡的名声也坏了，别的豪强会抱团。',
+  fu: '樊家家主与族弟议事、起居之所。「擒主」目标，宾客剑士在这里护卫。', granary: '樊家的粮仓。「夺仓」目标；火攻会连粮一起烧掉。', majiu: '骑从三十骑。你主攻东门时，他们从后门出、过浅滩，绕到你背后。',
+  keshe: '游侠、门客住处。宾客剑士人少而精，最后才出，专护坞主。', campus: '部曲营。部曲平时住这里，一开战就从这里出来堵口子。', smith: '庄内的铁作，打农具也打兵器。', jiufang: '庄内的酒坊，宴请宾客、犒赏部曲。', craft: '织室，徒附的妇人在这里纺织。',
+  fengsui: '土丘上的瞭望哨。走大路来，这里的哨兵先看见你，坞里立刻戒备。', bitang: '陂塘的闸，灌溉坞南的稻田。', farm: '樊家的庄田，徒附在这里耕种。' }
+function wubaoCard(p) {
+  const { VW } = view(), S = sheet(p.name || '庄田', { h: 300 })
+  const im = sprite(imgOf(p.key, p.level), { w: 130, ax: 0, ay: 0 }); im.x = 14; S.body.addChild(im)
+  const t = text(WUBAO_ROLE[p.key] || '樊家的产业。', { size: 14, color: 0xf3e3bd, wrap: VW - 170, lh: 22 }); t.x = 154; t.y = 4; S.body.addChild(t)
+  const tip = text('这是别人的坞堡，只能看。打下来以后才归你。', { size: 12, color: 0xd9c08a }); tip.x = 14; tip.y = 160; S.body.addChild(tip)
 }
 function costRow(q, w) {
   const P = store.get('player'), items = []
@@ -76,6 +125,7 @@ async function buildingCard(p) {
   const cmp = new PIXI.Container(), cw = VW - 24, ct = text(`当前：${lvNow.effText}`, { size: 13, color: C.ink, wrap: cw - 20, lh: 20 }), nt = text(lvNext ? `下级：${lvNext.effText}` : '已到第一幕最高等级', { size: 13, color: C.good, wrap: cw - 20, lh: 20 })
   ct.x = nt.x = 10; ct.y = 8; nt.y = ct.height + 14; cmp.addChild(paper(cw, ct.height + nt.height + 24, { r: 6 }), ct, nt); add(cmp)
   if (q.cost) { const cr = costRow(q, cw); add(cr) }
+  const pa = placeActions(p, cw); if (pa) add(pa, 12)
   // 管事
   if (!b.hub && !['house', 'shelter', 'gate', 'tower', 'hidepit', 'chapel'].includes(p.key)) {
     const low = t && TI && t.star < TI.star
@@ -88,8 +138,6 @@ async function buildingCard(p) {
   // 底部按钮
   const bar = new PIXI.Container(); bar.y = S.bodyH - 58; S.body.addChild(bar)
   const bs = []
-  if (['fu', 'gate', 'tower'].includes(p.key)) bs.push(btn('守城预案', () => later('守城预案'), { h: 40 }))
-  if (p.key === 'tan' || p.key === 'chapel' || p.key === 'hidepit') bs.push(btn('专属动作', () => globalThis.__openSect?.() ?? later('道坛'), { h: 40 }))
   if (!b.hub && p.key !== 'farm') bs.push(btn('拆除', async () => { if (await run(send('build.demolish', { plotId: p.id }), '已拆除，返还 50% 木石')) closeLayer() }, { h: 40 }))
   if (!q.maxed) bs.push(btn('升级', async () => { if (await run(send('build.upgrade', { plotId: p.id }), '开始升级')) closeLayer() }, { main: true, cost: 1, dis: !q.can, h: 40 }))
   let x = VW - 12; for (const bb of bs.reverse()) { x -= bb.bw; bb.x = x; x -= 8; bar.addChild(bb) }

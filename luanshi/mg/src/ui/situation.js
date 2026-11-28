@@ -21,8 +21,14 @@ export function renderSituation(host, x, y, w, h, rerender) {
     b.addChild(t1, t2); c.addChild(b)
   })
   const sc = scroller(w - 20, h - 150); sc.x = 10; sc.y = 138; c.addChild(sc)
-  if (!V.intents.length) { const t = text('眼下各方都没有动静。趁这时候经营、练兵。', { size: 14, color: C.dim, wrap: w - 40 }); t.x = 6; sc.inner.addChild(t) }
   let yy = 0
+  // 各方之间（待完善清单 #16）：不只是对你的态度，他们彼此也在斗
+  if (V.news?.length || V.ties?.length) { const box = new PIXI.Container(), cw = w - 24
+    const tl = text('各方之间', { size: 15, color: C.ink, bold: true }); tl.x = 10; tl.y = 6; box.addChild(tl)
+    const ties = text((V.ties || []).map(t => `${t.a.replace('神上使', '')}—${t.b.replace('神上使', '')}：${t.stance}`).join('　'), { size: 11, color: C.dim, wrap: cw - 20, lh: 16 }); ties.x = 10; ties.y = 28; box.addChild(ties)
+    const nw = text((V.news || []).slice(0, 3).map(n => `· 第 ${n.xun} 旬　${n.text}`).join('\n'), { size: 12, color: C.ink, wrap: cw - 20, lh: 18 }); nw.x = 10; nw.y = ties.y + ties.height + 6; box.addChild(nw)
+    box.addChildAt(paper(cw, nw.y + nw.height + 10, { r: 6, tone: 'silk', line: 0x8a6a3a }), 0); sc.inner.addChild(box); yy = nw.y + nw.height + 22 }
+  if (!V.intents.length) { const t = text('眼下各方都没有冲着你来的动向。趁这时候经营、练兵。', { size: 14, color: C.dim, wrap: w - 40 }); t.x = 6; t.y = yy; sc.inner.addChild(t); yy += 30 }
   for (const it of [...V.intents].sort((a, b) => a.inXun - b.inXun)) {
     const card = new PIXI.Container(), cw = w - 24, urgent = it.inXun <= 1
     const head = text(`${it.title}${it.actor ? ' · ' + it.actor : ''}`, { size: 16, color: urgent ? C.red2 : C.ink, bold: true }); head.x = 10; head.y = 8

@@ -59,7 +59,9 @@ export function paintRegion(L, i0, j0, w, h, Sz, D, blur) {
     const m = mk(), mc = m.getContext('2d'); mc.fillStyle = '#fff'; let any = false
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (code[cell(i0 + x, j0 + y)] === k) { mc.fillRect(x * Sz, y * Sz, Sz, Sz); any = true }
     if (!any) continue
-    const s = mk(), sc = s.getContext('2d'); sc.drawImage(blur ? soften(m, (k === 'water' ? 9 : 7) * Sz / 64) : m, 0, 0); sc.globalCompositeOperation = 'source-in'; fill(sc, k); t.drawImage(s, 0, 0)
+    // 贴图先铺满一张整画布，再一次性 source-in：逐格 drawImage 时每一下都会把这一格以外清空，只剩最后一格
+    const tx = mk(); fill(tx.getContext('2d'), k)
+    const s = mk(), sc = s.getContext('2d'); sc.drawImage(blur ? soften(m, (k === 'water' ? 9 : 7) * Sz / 64) : m, 0, 0); sc.globalCompositeOperation = 'source-in'; sc.drawImage(tx, 0, 0); t.drawImage(s, 0, 0)
   }
   const rd = mk(), rc = rd.getContext('2d'); rc.fillStyle = 'rgba(120,80,40,.24)'
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const c = cell(i0 + x, j0 + y); if (c === 'r') rc.fillRect(x * Sz + Sz * .1, y * Sz + Sz * .1, Sz * .8, Sz * .8); if (c === 'l') rc.fillRect(x * Sz + Sz * .3, y * Sz + Sz * .3, Sz * .4, Sz * .4); if (c === 'h' || c === 'k') { rc.fillStyle = c === 'k' ? 'rgba(70,64,40,.42)' : 'rgba(80,90,40,.2)'; rc.fillRect(x * Sz, y * Sz, Sz, Sz); rc.fillStyle = 'rgba(120,80,40,.24)' } }
@@ -190,6 +192,17 @@ export function makeDecor(L) {
     for (const G of L.gates || []) add('gatetower', G.i + .5, G.j + .5, { flip: G.dir === 'n' || G.dir === 's', major: 1 })
     for (const [n, K] of (L.corners || []).entries()) add('cornertower', K.i + .5, K.j + .5, { major: 1, flip: n === 2 })
   }
+  // 坞墙：沿格线的折线（坞堡版图，layouts.js wubao）。横段、竖段各铺墙，门留口，凸角起角楼
+  if (L.walls) {
+    const gap = (i, j) => (L.gates || []).some(G => Math.abs(G.i - i) < (G.small ? 1.2 : 1.8) && Math.abs(G.j - j) < (G.small ? 1.2 : 1.8))
+    for (const { a, b } of L.walls) {
+      const horiz = a[1] === b[1], len = Math.abs(horiz ? b[0] - a[0] : b[1] - a[1]), s0 = horiz ? Math.min(a[0], b[0]) : Math.min(a[1], b[1])
+      const cnt = Math.max(1, Math.round(len / 3.2)), st = len / cnt
+      for (let k = 0; k < cnt; k++) { const t = s0 + st * (k + .5), i = horiz ? t : a[0], j = horiz ? a[1] : t; if (gap(i, j)) continue; add('wall', horiz ? i : i + .1, horiz ? j + .1 : j, { flip: horiz, major: 1, sc: st / 3.4 }) }
+    }
+    for (const G of L.gates || []) add(G.small ? 'wardgate' : 'gatetower', G.i + .5, G.j + .5, { flip: G.dir === 'n' || G.dir === 's', major: 1 })
+    for (const K of L.corners || []) add('cornertower', K.i, K.j, { major: 1, sc: .8 })
+  }
   for (const Bd of L.bridges || []) add(Bd.big ? 'bridge' : 'citybridge', Bd.i + .5, Bd.j + 1, { flip: Bd.dir === 'ew', major: 1 })
   // 市墙、市门；里墙、里门
   const ring = (R, wallK, gateK, gateAt) => {
@@ -260,7 +273,10 @@ export function makeWalkers(L) {
   return (L.walkers || []).map(([from, to], n) => ({ who: who[n % who.length], from, to, speed: 10 + (n * 3) % 7, p: (n * .37) % 1, dir: 1, wait: 0 }))
 }
 function farmSprite() { const se = season(store.meta.node?.id || 0); return se === '冬' ? 'b_farm_harvest' : se === '秋' ? 'b_farm_autumn' : 'b_farm' }
-export function spriteOf(p) {
+// 豪强的坞堡：有旗的建筑换成青黑旗（不是黄巾的黄旗）
+const GENTRY = new Set(['b_fu_L', 'b_tower_5', 'b_jingtang', 'b_granary_5', 'b_campus', 'b_jiufang'])
+export function spriteOf(p) { const r = spriteOf0(p); if (r && p.zone === 'wubao') { const k = r.src.replace('assets/buildings/', '').replace('.webp', ''); if (GENTRY.has(k)) r.src = `assets/buildings/${k}_g.webp` } return r }
+function spriteOf0(p) {
   const w = p.size * TW
   if (p.state === 'ruin') return { src: 'assets/buildings/plot_ruin.webp', w: w * .98 }
   if (p.state === 'empty') return p.zone === 'field' || p.zone === 'xfield' ? null : { src: 'assets/buildings/plot_empty.webp', w: w * .98 }

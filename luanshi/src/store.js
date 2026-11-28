@@ -1,7 +1,7 @@
 // 读模型缓存：只存后端下发的东西，按 seasonId:countyId 分层（不变式 1），按 patch 的聚合整块覆盖。
 // 界面不直接改这里，一律经 api.send()。
 import { sync } from './time.js'
-const AGG = ['player', 'stronghold', 'army', 'talent', 'events', 'advisor', 'world', 'battle', 'log', 'powers']
+const AGG = ['player', 'stronghold', 'army', 'talent', 'events', 'advisor', 'world', 'battle', 'log', 'powers', 'council', 'lastBattle', 'siege']
 const spaces = {}           // `${seasonId}:${countyId}` → { meta, ...聚合 }
 let key = null
 const subs = new Set()

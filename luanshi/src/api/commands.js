@@ -24,7 +24,7 @@ export const COMMANDS = {
   'ward.pacify':       { kind: 'write', payload: '{ wardId }' },               // 安抚未归附的里：1 点 + 粮 300（据点版图设计.md）
   'defense.plan':      { kind: 'write', payload: '{ plan: "closed"|"sortie"|"inner"|"tribute" }' }, // 守城预案（第十七节），不花政令点
   'army.formation':    { kind: 'write', payload: '{ troopId, units, leadId, viceId, officers }' },
-  'march':             { kind: 'write', payload: '{ troopId, siteId, intent: "raid"|"attack"|"relief"|"campaign" }' },
+  'march':             { kind: 'write', payload: '{ troopId, siteId?, foeId?, sneak?, intent: "raid"|"attack"|"campaign"|"intercept" }' },
   // 人才
   'talent.list':       { kind: 'read',  payload: '{}' },
   'talent.recruit':    { kind: 'write', payload: '{ candidateId }' },
@@ -57,8 +57,21 @@ export const COMMANDS = {
   'refit.quote':       { kind: 'quote', payload: '{ from, to, count }' },
   // 演示（仅演示环境，后端门控）
   'demo.jump':         { kind: 'demo',  payload: '{ key }' },               // accum:0..2 / n1..n7 / n4:factual|rewritten / ending:1..4
+  'battle.prep':       { kind: 'write', payload: '{ battleId, formation, tactic }' },   // 布阵（廷议与战斗_SLG化设计.md）
+  'army.lineup':       { kind: 'write', payload: '{ troopId, lineup | auto }' },       // 三营编队
+  'council.open':      { kind: 'write', payload: '{}' },                             // 廷议
+  'council.ask':       { kind: 'write', payload: '{ claimId }' },
+  'council.refute':    { kind: 'write', payload: '{ claimId, evidenceId }' },
+  'council.adopt':     { kind: 'write', payload: '{ matterId, claimId }' },
+  'council.overrule':  { kind: 'write', payload: '{ matterId, key }' },
   'power.respond':     { kind: 'write', payload: '{ intentId, key }' },   // 应对一个动向（局势与多方博弈.md）
   'demo.burn':         { kind: 'demo',  payload: '{}' },                    // 演示城破：烧掉两个里
+  'camp.choose':       { kind: 'write', payload: '{ side }' },              // 起事时选阵营：yellow 随太平道 / gov 向郡府告发
+  'siege.start':       { kind: 'write', payload: '{ siteId, route }' },        // 攻坞：选进兵路线，进对方版图（战斗设计_攻入版图）
+  'siege.finish':      { kind: 'write', payload: '{ orders }' },               // 交回布兵与用计的指令表，后端复算结算
+  'siege.pledge':      { kind: 'write', payload: '{ goal }' },              // 开打前让将领立军令状：gate / cang / zhu
+  'siege.abort':       { kind: 'write', payload: '{}' },
+  'demo.visit':        { kind: 'demo',  payload: '{ target? }' },               // 演示：城池画面切到别人的版图（坞堡），不带 target 切回
   'demo.clock':        { kind: 'demo',  payload: '{ xun } | { mode: "auto", untilXun }' },
 }
 export const isQuote = t => COMMANDS[t]?.kind === 'quote'

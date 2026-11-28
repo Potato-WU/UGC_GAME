@@ -10,9 +10,10 @@ import { createWorld } from './world/view.js'
 import { createHud } from './ui/hud.js'
 import { openOpening } from './ui/opening.js'
 import { openPlot, openWard } from './ui/plot.js'
-import { openEvent, openAnomaly, openSect, openBattle, showNotice, rankNotice, openEnding, openLord, openDrawer, explainGauge, openTimeline, runGuide, setupGuide } from './ui/overlays.js'
-import { renderPage, refreshPage } from './ui/pages.js'
+import { openEvent, openAnomaly, openSect, openBattle, showNotice, rankNotice, openEnding, openLord, openDrawer, explainGauge, openTimeline, runGuide, setupGuide, openCamp } from './ui/overlays.js'
+import { renderPage, refreshPage, setPageTab } from './ui/pages.js'
 import { reward } from './ui/common.js'
+import { openSiege } from './ui/siege.js'
 
 // 小游戏的画布、图片不是 DOM 元素：给 Pixi 换一个适配器
 if (isWx) {
@@ -42,7 +43,7 @@ const lt = new PIXI.Text('乱世问鼎 · 第一幕', { fontFamily: 'serif', fon
 const lp = new PIXI.Text('正在载入资源…', { fontFamily: 'serif', fontSize: 14, fill: 0xd9c08a }); lp.x = (VW - lp.width) / 2; lp.y = VH * .4 + 44; loading.addChild(lp)
 onResProgress(p => { lp.text = `正在载入资源… ${Math.round(p * 100)}%`; lp.x = (VW - lp.width) / 2 })
 
-let world = null, hud = null, pageHost = null, cur = '据点', booted = false, lastPhase = null
+let world = null, hud = null, pageHost = null, cur = '城池', booted = false, lastPhase = null
 const seen = new Set(), guideBox = new PIXI.Container()
 async function boot() {
   try { await loadRes() } catch (e) { lp.text = '资源分包下载失败，请检查网络后重进'; return }
@@ -62,19 +63,22 @@ function start() {
   hud = createHud(VW, VH, { top: S.safeTop / scale, bottom: S.safeBottom / scale }, {
     onTab: name => showPage(name),
     onMap: () => world.isFar() ? world.focus(world.layout().camera.i, world.layout().camera.j, .55) : world.cityView(),
-    onLord: () => openLord(), onRes: () => openDrawer(), onTime: () => store.meta.demo ? openTimeline() : showPage('军情'),
-    onGauge: k => explainGauge(k), onSect: () => openSect(), onAdviser: () => showPage('军情'),
-    onTodo: () => openEvent(store.get('events')?.pending?.[0]),
+    onLord: () => openLord(), onRes: () => openDrawer(), onTime: () => store.meta.demo ? openTimeline() : showPage('史书'),   // 正式模式：时间条点开就是史书里的天下大势
+    onGauge: k => explainGauge(k), onSect: () => openSect(), onAdviser: () => showPage('军帐'),
+    onTodo: () => openEvent(store.get('events')?.pending?.[0]), onCouncil: () => showPage('军帐'),
+    onLeave: async () => { await send('demo.visit', {}); showPage('城池') },
   })
   globalThis.__navH = hud.navH
   pageHost = new PIXI.Container()
   stage.addChildAt(world.root, 0); stage.addChildAt(pageHost, 1); stage.addChildAt(hud.root, 2); stage.addChildAt(guideBox, 3)
   setupGuide(guideBox, n => hud.rectOf(n))
-  globalThis.__mg = { app, stage, world, hud, store, showPage, send, find, closeAll }   // 调试入口
+  globalThis.__mg = { app, stage, world, hud, store, showPage, send, find, closeAll, openPlot, enterSiege }   // 调试入口
+  globalThis.__enterSiege = enterSiege
+  if (store.get('siege')) enterSiege()
   let acc = 0
   app.ticker.add(() => {
     const dt = Math.min(.05, app.ticker.deltaMS / 1000)
-    if (cur === '据点') world.tick(dt)
+    if (cur === '城池') world.tick(dt)
     acc += dt; if (acc > .25) { acc = 0; hud.update(); hud.setMapLabel(world.isFar() ? '街景' : '全城') }
   })
   store.on(afterChange); afterChange()
@@ -84,7 +88,7 @@ function start() {
 }
 function afterChange() {
   const P = store.get('player'); if (!P) return
-  if (cur !== '据点' && !layerOpen()) refreshPage()
+  if (cur !== '城池' && !layerOpen()) refreshPage()
   // 完工演出
   for (const d of store.get('stronghold')?.done || []) { const k = 'd' + d.plotId + ':' + d.level + ':' + store.meta.xunIndex; if (!seen.has(k)) { seen.add(k); if (!layerOpen()) reward({ title: `${(config().buildings.find(b => b.key === d.key) || {}).name || d.key} ${d.level ? d.level + ' 级' : ''}落成`, img: `assets/buildings/b_${d.key === 'fu' ? 'fu_L' : d.key}.webp`, items: d.effText ? [d.effText] : [], seal: '功成' }) } }
   if (lastPhase === 'accum' && P.phase !== 'accum') setTimeout(rankNotice, 600)
@@ -97,8 +101,9 @@ function pumpNotices() {
   if (layerOpen()) { if (!pumpWait) pumpWait = setTimeout(() => { pumpWait = null; pumpNotices() }, 800); return }
   const P = store.get('player'), n = (P.notices || []).find(x => !seen.has(x.id))
   if (n) { seen.add(n.id); return showNotice(n) }
+  if (P.campPick && !seen.has('camp')) { seen.add('camp'); return openCamp() }
   const B = store.get('battle')
-  if (B && !seen.has('b' + B.id + ':' + B.seg)) { seen.add('b' + B.id + ':' + B.seg); return openBattle(B) }
+  if (B && !seen.has('b' + B.id + ':' + (B.v === 2 ? 'v2' : B.seg))) { seen.add('b' + B.id + ':' + (B.v === 2 ? 'v2' : B.seg)); return openBattle(B) }
   if (P.phase === 'ending' && !P.ending && !seen.has('ending')) { seen.add('ending'); return openEnding() }
 }
 // 调试：按文字找画面上可点的东西，返回屏幕中心坐标（自测脚本用它模拟真实点击）
@@ -108,12 +113,21 @@ function find(str, nth = 0) {
   walk(app.stage)
   return hits[nth] || null
 }
-function showPage(name) {
-  cur = name; hud.setTab(name)
+// 攻坞：藏起底栏和顶栏，整屏是对方的版图
+let siege = null
+function enterSiege() {
+  if (siege) return
+  closeAll(); showPage('城池'); hud.root.visible = false; guideBox.visible = false
+  siege = openSiege({ world, VW, VH, host: pageHost, onDone: () => { siege = null; hud.root.visible = true; showPage('城池'); world.cityView() } })
+}
+function showPage(name, tab) {
+  if (siege && name !== '城池') return
+  cur = name; hud.setTab(name); setPageTab(name, tab)
+  guideBox.visible = name === '城池'   // 新手引导只在城池里出，不压其他页
   pageHost.removeChildren()
-  if (name === '据点') return
+  if (name === '城池') return
   const y = hud.topH - 30, h = VH - y - hud.navH
   renderPage(pageHost, name, { x: 0, y, w: VW, h }, showPage)
-  if (name === '天下') globalThis.__guide?.('ok')
+  if (name === '郡图') globalThis.__guide?.('ok')
 }
 boot()
