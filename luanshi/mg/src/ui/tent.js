@@ -8,6 +8,7 @@ import { send } from '../../../src/api/index.js'
 import { vibrate } from '../plat.js'
 import { btn, closeLayer, toast, run, tappable } from './kit.js'
 import { card, para } from './common.js'
+import { fitText } from './layout.js'
 
 const T = { xun: -1, opened: false, ended: false, sel: null, debated: new Set() }   // 本旬升帐进度（切页回来接着演）
 let S = null
@@ -44,15 +45,16 @@ export function renderTent(host, w, H) {
   // 案上四样东西（底图上已经画着：卷宗是砚台那一处）
   s.hots = new PIXI.Container(); root.addChild(s.hots)
   const hot = (x, y, ww, hh, label) => { const c = new PIXI.Container(); const [px, py] = P(x, y); c.x = px; c.y = py; c._w = ww * k; c._h = hh * k
-    c._g = new PIXI.Graphics(); c.addChild(c._g); const t = text(label, { size: 11, color: 0xffe6a8, bold: true, stroke: [0x1c0c06, 3] }); t.x = c._w / 2 - t.width / 2; t.y = y > 1380 ? c._h / 2 - 7 : -16; c.addChild(t); c._lb = t
+    c._g = new PIXI.Graphics(); c.addChild(c._g); const t = fitText(text(label, { size: 11, color: 0xffe6a8, bold: true, stroke: [0x1c0c06, 3] }), Math.min(w - 20, Math.max(c._w, 100))); t.x = Math.max(8 - px, Math.min(w - 8 - px - t.width, (c._w - t.width) / 2)); t.y = y > 1380 ? (c._h - t.height) / 2 : -t.height - 4; c.addChild(t); c._lb = t
     c.hitArea = new PIXI.Rectangle(0, 0, c._w, c._h); s.hots.addChild(c); c.visible = false; return c }
   s.hScroll = hot(370, 1298, 290, 84, '竹简 · 议题 / 追问')
   s.hArrow = hot(686, 1230, 92, 136, '令箭 · 采纳谁')
   s.hJuan = hot(228, 1318, 110, 64, '卷宗 · 传证人')
   s.hDesk = hot(170, 1395, 470, 90, '拍案 · 我自己定')
   s.hint = text('', { size: 13, color: 0xffe6a8, bold: true, stroke: [0x1c0c06, 3] }); s.hint.y = 8; root.addChild(s.hint)
-  s.counts = text('', { size: 11, color: 0xf6e3b4, stroke: [0x1c0c06, 3] }); s.counts.x = 10; s.counts.y = 28; root.addChild(s.counts)
+  s.counts = text('', { size: 11, color: 0xf6e3b4, stroke: [0x1c0c06, 3] }); s.counts.x = 10; s.counts.y = 44; root.addChild(s.counts)
   s.endBtn = btn('散帐', () => endCouncil(s), { h: 30, w: 64, size: 13 }); s.endBtn.x = w - 74; s.endBtn.y = 4; s.endBtn.visible = false; root.addChild(s.endBtn)
+  s.rec = recordPlate(w); root.addChild(s.rec)   // 战绩牌「近五报」：中 = 朱点，错 = 墨点
   s.bub = new PIXI.Container(); root.addChild(s.bub)
   s.catcher = rect(w, H, 0xffffff, { alpha: .001 }); s.catcher.eventMode = 'none'; root.addChild(s.catcher)
   s.catcher.on('pointertap', () => { const r = s.waiter; s.waiter = null; s.catcher.eventMode = 'none'; r?.() })
@@ -60,9 +62,23 @@ export function renderTent(host, w, H) {
   if (!T.opened) drumScreen(s); else resume(s)
   return root
 }
+function recordPlate(w) {
+  const A = store.get('advisor') || {}, rec = (A.record || []).slice(-5), info = A.recordInfo || [], c = new PIXI.Container()
+  const pw = 112, ph = 40; c.addChild(rect(pw, ph, 0x2a1a10, { r: 6, alpha: .85, line: [1, 0x8a6a3a] }))
+  const t = text('军师近五报', { size: 10, color: 0xd9c08a, bold: true }); t.x = 8; t.y = 3; c.addChild(t)
+  const g = new PIXI.Graphics(); for (let i = 0; i < 5; i++) { const r = rec[i], x = 14 + i * 20, y = 28
+    if (!r) g.lineStyle(1, 0x8a6a3a).drawCircle(x, y, 5).lineStyle(0)
+    else g.beginFill(r === '中' ? 0xc8321e : 0x111111).lineStyle(1, 0xd9c08a, .6).drawCircle(x, y, 6).endFill().lineStyle(0) }
+  c.addChild(g); c.x = w - pw - 8; c.y = 40
+  const NL = String.fromCharCode(10)
+  tappable(c, () => { const lines = info.length ? info.slice(-5).map(r => `第 ${r.xun + 1} 旬 · ${r.ok ? '【中】' : '【错】'}${r.by && r.by !== '无' ? r.by : '军师'}说：${r.said}${r.ok ? '' : `
+　实情：${r.truth}`}`) : rec.map((r, i) => `第 ${i + 1} 报：${r === '中' ? '说中了' : '说错了'}`)
+    card({ kind: '战绩牌', title: '军师近五报', body: (lines.length ? lines.join(NL) : '还没有汇报可查。') + NL + NL + '朱点 = 说中，墨点 = 说错。按事后核实的真相记，不是他自己说的。', vertical: true, buttons: [btn('知道了', closeLayer, { main: true, h: 38 })] }) })
+  return c
+}
 function glow(c, on) { c._g.clear(); c.visible = c.visible || on; if (on) c._g.lineStyle(2, 0xffd27a, .95).beginFill(0xffd27a, .08).drawRoundedRect(0, 0, c._w, c._h, 6).endFill() }
 function hotsOff(s) { for (const h of [s.hScroll, s.hArrow, s.hJuan, s.hDesk]) { glow(h, false); h.visible = false; h.removeAllListeners() } }
-function hint(s, t) { s.hint.text = t; s.hint.x = (s.w - s.hint.width) / 2 }
+function hint(s, t) { s.hint.text = t; const w = s.w - s.endBtn.bw - 30; fitText(s.hint, w, { size: 13 }); s.hint.x = 10 + (w - s.hint.width) / 2; s.hint.y = (36 - s.hint.height) / 2 }
 function waitTap(s) { return new Promise(r => { s.waiter = r; s.catcher.eventMode = 'static' }) }
 function counts(s) { const K = store.get('council'); s.counts.text = K && K.matters.length ? `追问 ${K.asks} · 对质 ${K.refutes}` : '' }
 
@@ -80,7 +96,7 @@ function layoutSeats(s, list) {
   const put = (t, pos, right) => {
     const c = new PIXI.Container(), [px, py] = s.P(pos.x, pos.y), ww = pos.w * s.k
     const im = sprite(seatImg(t, right), { w: ww, ax: .5, ay: 1, flip: right }); c.addChild(im)
-    const nt = text(t.name, { size: 10, color: 0xfff1d0, bold: true }), nb = rect(nt.width + 10, 15, 0x1c120c, { r: 3, alpha: .85, line: [1, 0x8a6a3a] }); nb.x = -nb.width / 2; nb.y = 2; nt.x = -nt.width / 2; nt.y = 3.5; const tag = new PIXI.Container(); tag.addChild(nb, nt); tag.x = px; tag.y = py; s.names.addChild(tag)   // 名牌单独一层，不被前排挡住
+    const nt = fitText(text(t.name, { size: 10, color: 0xfff1d0, bold: true }), 110), nb = rect(nt.width + 12, nt.height + 6, 0x1c120c, { r: 3, alpha: .85, line: [1, 0x8a6a3a] }); nb.x = -nb.width / 2; nb.y = 2; nt.x = -nt.width / 2; nt.y = 5; const tag = new PIXI.Container(); tag.addChild(nb, nt); tag.x = Math.max(nb.width / 2 + 4, Math.min(s.w - nb.width / 2 - 4, px)); tag.y = py; s.names.addChild(tag)   // 名牌单独一层，不被前排挡住
     c.x = px; c.y = py; c._t = t; c._pos = { x: px, y: py, h: ww * 1.16, right }
     s.seatL.addChildAt(c, 0); s.seats[t.id] = c
     tappable(c, () => onSeat(s, t), { press: false }); tappable(tag, () => onSeat(s, t), { press: false })
@@ -95,11 +111,11 @@ async function say(s, who, str, { id = null, whisper = false, lord = false, keep
   if (!alive(s)) return
   if (!keep) s.bub.removeChildren()
   const maxW = Math.min(240, s.w - 40)
-  const meas = text(str, { size: whisper ? 14 : 15, wrap: maxW - 22, lh: 21 }), bw = Math.min(maxW, meas.width + 22), bh = meas.height + 18; meas.destroy()
+  const meas = text(str, { size: whisper ? 14 : 15, wrap: maxW - 22, lh: 21 }), bw = Math.min(maxW, meas.width + 22), bh = meas.height + 30; meas.destroy()
   const t = text('', { size: whisper ? 14 : 15, color: lord ? 0xfbe7b0 : 0x24140a, wrap: maxW - 22, lh: 21 })
   const c = new PIXI.Container()
   c.addChild(rect(bw, bh, lord ? 0x6a130d : whisper ? 0xd9cfb8 : 0xf0e2bf, { r: 9, line: [1.5, lord ? 0xd9b25a : 0x5a3a1a] }))
-  const nt = text(who, { size: 10, color: 0xf6e3b4, bold: true }), nb = rect(nt.width + 10, 15, lord ? 0x2a1208 : 0x7a1a12, { r: 2 }); nb.x = 8; nb.y = -9; nt.x = 13; nt.y = -8.5; c.addChild(nb, nt)
+  const nt = fitText(text(who, { size: 10, color: 0xf6e3b4, bold: true }), bw - 26), nb = rect(nt.width + 10, nt.height + 4, lord ? 0x2a1208 : 0x7a1a12, { r: 2 }); nb.x = 8; nb.y = -nb.height / 2; nt.x = 13; nt.y = nb.y + 2; c.addChild(nb, nt)
   t.x = 11; t.y = 9; c.addChild(t)
   const h = id && head(s, id)
   if (lord || !h) { c.x = (s.w - bw) / 2; c.y = s.H * .62 }
@@ -166,9 +182,9 @@ function pickTopic(s, open) {
     const cw = Math.min(300, s.w - 40); let y = s.H * .3
     const head = text('今日要议', { size: 16, color: 0xf6e3b4, bold: true }); head.x = (s.w - head.width) / 2; head.y = y - 28; box.addChild(head)
     for (const m of open) {
-      const c = new PIXI.Container(); c.addChild(rect(cw, 46, 0xe6cf98, { r: 4, line: [1.5, 0x6b4a22] }))
-      const t1 = text(m.title, { size: 15, color: 0x3a1d0c, bold: true }); t1.x = 12; t1.y = 5; const t2 = text(`${m.actor} · ${m.inXun <= 0 ? '这一旬就到' : m.inXun + ' 旬后到'}`, { size: 11, color: 0x6a4a2a }); t2.x = 12; t2.y = 26; c.addChild(t1, t2)
-      c.x = (s.w - cw) / 2; c.y = y; y += 54; box.addChild(c)
+      const c = new PIXI.Container()
+      const t1 = text(m.title, { size: 15, color: 0x3a1d0c, bold: true, wrap: cw - 24 }); t1.x = 12; t1.y = 8; const t2 = text(`${m.actor} · ${m.inXun <= 0 ? '这一旬就到' : m.inXun + ' 旬后到'}`, { size: 11, color: 0x6a4a2a, wrap: cw - 24 }); t2.x = 12; t2.y = t1.y + t1.height + 4; const bh = t2.y + t2.height + 8; c.addChild(rect(cw, bh, 0xe6cf98, { r: 4, line: [1.5, 0x6b4a22] }), t1, t2)
+      c.x = (s.w - cw) / 2; c.y = y; y += bh + 8; box.addChild(c)
       tappable(c, async () => { T.sel = m.id; box.destroy({ children: true }); await say(s, '主公', `${m.title}。${m.actor}${m.inXun <= 0 ? '这一旬就到' : `，${m.inXun} 旬后到`}。诸位怎么看？`, { lord: true }); debate(s, m) })
     }
   })
@@ -236,7 +252,7 @@ async function soloAsk(s, t) {
 function pickWitness(s, m) {
   const K = store.get('council')
   card({ kind: '传证人', title: '传谁进帐？', vertical: true,
-    buttons: K.evidence.map(e => btn(`${WITNESS(e.title)}：${e.text.slice(0, 14)}…`, async () => {
+    buttons: K.evidence.map(e => btn(`${WITNESS(e.title)}：${e.text}`, async () => {
       closeLayer(); if (!alive(s)) return; hotsOff(s)
       await say(s, WITNESS(e.title), `禀主公：${e.text}`)
       s.tool = { kind: 'refute', m, ev: e }; hint(s, '点你要对质的人')

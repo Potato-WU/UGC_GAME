@@ -6,6 +6,7 @@ import { send } from '../../../src/api/index.js'
 import { vibrate } from '../plat.js'
 import { btn, closeLayer, toast, run, tappable } from './kit.js'
 import { card, para } from './common.js'
+import { fitText } from './layout.js'
 import * as C from '../world/core.js'
 import * as B from '../battle/siege_sim.js'
 
@@ -24,10 +25,10 @@ export function openSiege({ world, VW, VH, host, onDone }) {
   // ---------- 上方：标题、时间、三功、风 ----------
   const top = new PIXI.Container(); root.addChild(top)
   top.addChild(rect(VW, 64, 0x1c120c, { alpha: .82 }))
-  const title = text(`攻${sg.name} · ${B.ROUTES[sg.route].n}`, { size: 14, color: 0xf6e3b4, bold: true }); title.x = 10; title.y = 8; top.addChild(title)
+  const title = fitText(text(`攻${sg.name} · ${B.ROUTES[sg.route].n}`, { size: 14, color: 0xf6e3b4, bold: true }), VW - 100); title.x = 10; title.y = 8; top.addChild(title)
   const timer = text('', { size: 14, color: 0xffd27a, bold: true }); timer.y = 8; top.addChild(timer)
   const gongs = GONG.map(([k, n], i) => { const c = new PIXI.Container(); const g = rect(46, 20, 0x3a2414, { r: 10, line: [1, 0x8a6a3a] }), t = text(n, { size: 11, color: 0xbfa77a, bold: true }); t.x = 23 - t.width / 2; t.y = 3; c.addChild(g, t); c.x = 10 + i * 52; c.y = 36; c._g = g; c._t = t; top.addChild(c); return c })
-  const wind = text(`${sg.windSaid.who}说：${sg.windSaid.wind}`, { size: 11, color: 0xd9c08a }); wind.x = 170; wind.y = 40; top.addChild(wind)
+  const wind = fitText(text(`${sg.windSaid.who}说：${sg.windSaid.wind}`, { size: 11, color: 0xd9c08a }), VW - 286); wind.x = 170; wind.y = 40; top.addChild(wind)
   const spd = btn('×1', () => { speed = speed === 1 ? 2 : 1; spd.children.find(c => c instanceof PIXI.Text).text = '×' + speed }, { h: 26, w: 44, size: 12 }); spd.x = VW - 108; spd.y = 34; top.addChild(spd)
   const gold = btn('鸣金', () => { if (!running) return finish('retreat'); orders.push({ s: G.step, kind: 'retreat' }) }, { h: 26, w: 52, size: 12 }); gold.x = VW - 60; gold.y = 34; top.addChild(gold)
   const logBox = new PIXI.Container(); logBox.x = 8; logBox.y = 88; root.addChild(logBox)
@@ -45,8 +46,8 @@ export function openSiege({ world, VW, VH, host, onDone }) {
     list.forEach((c, i) => { const n = c.n, b = new PIXI.Container(); b.x = i * (cw + 4)
       b.addChild(rect(cw, 100, sel === c.k ? 0x6a130d : 0x3a2414, { r: 6, line: [sel === c.k ? 2 : 1, sel === c.k ? 0xffd27a : 0x8a6a3a] }))
       if (ICON[c.k]) { const im = sprite(`assets/units/${ICON[c.k]}.webp`, { h: 56, ax: .5, ay: 1 }); im.x = cw / 2; im.y = 62; b.addChild(im) } else { const g = ram(); g.x = cw / 2; g.y = 52; b.addChild(g) }
-      const t = text(c.name, { size: 11, color: 0xf6e3b4, bold: true }); t.x = (cw - t.width) / 2; t.y = 64; b.addChild(t)
-      const m = text(c.k === 'hero' || c.k === 'ram' ? (n ? '可出' : '已出') : `${n} 队`, { size: 10, color: n ? 0xffd27a : 0x7a6a5a }); m.x = (cw - m.width) / 2; m.y = 82; b.addChild(m)
+      const t = fitText(text(c.name, { size: 11, color: 0xf6e3b4, bold: true }), cw - 12); t.x = (cw - t.width) / 2; t.y = 64; b.addChild(t)
+      const m = fitText(text(c.k === 'hero' || c.k === 'ram' ? (n ? '可出' : '已出') : `${n} 队`, { size: 10, color: n ? 0xffd27a : 0x7a6a5a }), cw - 12); m.x = (cw - m.width) / 2; m.y = 82; b.addChild(m)
       b.alpha = n ? 1 : .45; tappable(b, () => { if (!n || ended) return; sel = sel === c.k ? null : c.k; plan = null; drawCards(); drawPlans(); setHint(sel ? '点红框里的地面放兵（一次一队 50 人）' : '') }, { press: false }); cards.addChild(b) })
   }
   function drawPlans() {
@@ -62,6 +63,26 @@ export function openSiege({ world, VW, VH, host, onDone }) {
     plans.scale.set(Math.min(1, (VW - 16) / Math.max(1, x - 6)))   // 计多了就缩一点，不出屏
   }
   drawCards(); drawPlans()
+
+  // ---------- 一键布兵（军师推荐阵）：不会布兵也能打出结果 ----------
+  function autoDeploy() {
+    if (!G || running || ended) return
+    const tg = G.ents.find(e => e.alive && e.type === 'gate') || G.ents.find(e => e.alive && e.type === 'sgate') || G.ents.find(e => e.alive && e.type === 'hall'), [tx, ty] = tg ? B.centerOf(tg) : [26, 22]
+    const [a, b, c, d] = G.zone, cells = []
+    for (let j = b; j <= d; j++) for (let i = a; i <= c; i++) if (B.canDeploy(G, i + .5, j + .5)) cells.push([i + .5, j + .5, Math.hypot(i + .5 - tx, j + .5 - ty)])
+    cells.sort((p, q) => p[2] - q[2])
+    const taken = [], pick = () => { for (const p of cells) if (taken.every(q => Math.hypot(p[0] - q[0], p[1] - q[1]) >= 1.6)) { taken.push(p); return p } return null }
+    const ORDER = [['ram', 0], ['daodun', 0], ['maoji', 0], ['daozhong', 0], ['hero', 0], ['gong', 1]]
+    let n = 0
+    for (const [k, far] of ORDER) { const cd = G.deck.find(x => x.k === k); if (!cd) continue
+      for (let m = 0; m < cd.n; m++) { const p = far ? pickMid() : pick(false); if (!p) break; orders.push({ s: G.step, kind: 'deploy', k, i: Math.round(p[0] * 100) / 100, j: Math.round(p[1] * 100) / 100 }); n++ } }
+    function pickMid() { const L = cells.slice(Math.floor(cells.length * .25)); for (const p of L) if (taken.every(q => Math.hypot(p[0] - q[0], p[1] - q[1]) >= 1.6)) { taken.push(p); return p } return null }
+    if (!n) return toast('布兵区里没有空地')
+    if (CS && G.camp === 'grass' && sg.plans.includes('move')) orders.push({ s: G.step, kind: 'plan', k: 'move' })
+    running = true; sel = null; autoB.visible = false; vibrate?.()
+    setHint(CS && G.camp === 'grass' ? '军师布好了阵，先把营挪到了水边。打起来以后再看时机用计。' : '军师布好了阵：冲车、刀盾在前，弓手在后。打起来以后看时机用计。')
+  }
+  const autoB = btn('军师布兵（一键）', autoDeploy, { h: 36, size: 13, main: true }); autoB.x = VW - autoB.bw - 10; autoB.y = VH - 168 - 46; root.addChild(autoB)
 
   // ---------- 开打前：军情 ----------
   const R0 = B.ROUTES[sg.route]
@@ -129,7 +150,7 @@ export function openSiege({ world, VW, VH, host, onDone }) {
     if (!sel) { setHint('先在下面选一队兵'); return true }
     if (!B.canDeploy(G, i, j)) { toast('只能放在红框里的空地上'); return true }
     orders.push({ s: G.step, kind: 'deploy', k: sel, i: Math.round(i * 100) / 100, j: Math.round(j * 100) / 100 }); vibrate?.()
-    if (!running) { running = true; setHint('') }
+    if (!running) { running = true; setHint(''); autoB.visible = false }
     return true
   }
 
@@ -146,7 +167,7 @@ export function openSiege({ world, VW, VH, host, onDone }) {
         if (!it || !WALLK.has(it.k)) return false
         return G.ents.some(e => !e.alive && (e.type === 'wall' || e.type === 'corner' || e.type === 'gate' || e.type === 'sgate') && e.cells.some(([i, j]) => Math.abs(i + .5 - it.i) < 1.1 && Math.abs(j + .5 - it.j) < 1.1)) })
       drawCards(); drawPlans() }
-    const dt = Math.min(.05, PIXI.Ticker.shared.deltaMS / 1000)
+    const dt = Math.min(.5, PIXI.Ticker.shared.deltaMS / 1000)   // 按真实经过时间推进（低帧率也不变慢），一帧最多补半秒
     if (running && !ended) { acc += dt * speed; const want = Math.min(B.MAX_T * 10 + 1, G.step + Math.floor(acc * 10)); acc -= (want - G.step) / 10; B.tick(G, orders, want) }
     else G.shots = []
     for (const a of shots) a.t += dt * 3 * speed; for (let k = shots.length - 1; k >= 0; k--) if (shots[k].t >= 1) shots.splice(k, 1)
@@ -163,10 +184,11 @@ export function openSiege({ world, VW, VH, host, onDone }) {
   async function finish(why) {
     ended = true; setHint(why === 'all' ? '三功俱全！' : why === 'time' ? '天色晚了，收兵。' : why === 'wiped' ? '兵打光了。' : '鸣金收兵。')
     await new Promise(r => setTimeout(r, 1200))
+    globalThis.__holdNotices = true   // 战报出来之前先压住其他通知，免得叠在一起（全链路试玩发现）
     const env = await run(send('siege.finish', { orders }))
     const res = env?.data?.result
-    cleanup(); const done = () => onDone?.()
-    if (!res) return done()
+    cleanup(); onDone?.(); const done = () => {}   // 先把攻坞状态收回来，战报卡只是展示：卡被别的弹窗挤掉、或被关掉，都不会把导航锁死（全链路试玩发现）
+    if (!res) { globalThis.__holdNotices = false; return done() }
     const mine = B.result(G), agree = JSON.stringify(mine.gong) === JSON.stringify(res.gong)
     const L2 = [`三功：${GONG.map(([k, n]) => (k === 'cang' ? res.gong.cang >= 2 : res.gong[k]) ? `【${n}】` : `〔${n}未成〕`).join(' ')}`,
       `折兵 ${res.lost} 人（一半是伤兵，两旬后归队）；杀伤樊家 ${res.killed} 人。${res.heroDown ? `${sg.hero?.name || '将领'}负伤。` : ''}`,
@@ -175,13 +197,13 @@ export function openSiege({ world, VW, VH, host, onDone }) {
       res.burnt ? `烧了 ${res.burnt} 座仓，粮没了；郡里会说你残暴。` : '',
       CS ? (res.gong.zhu ? '斩了官军大将，长社城里乱了。' : '官军大将还在。') : res.gong.zhu ? '樊家家主被擒。樊家从此恨你入骨，郡里的豪强也会掂量你。' : '樊家这次记下你了。',
       agree ? '' : '（后端复算与画面略有出入，以后端为准）'].filter(Boolean)
-    card({ kind: '战报', title: CS ? (res.gong.zhu ? '长社城下斩将' : res.gong.gate ? '杀进了长社城' : '长社城下受挫') : res.gong.zhu ? '樊家坞破了' : res.gong.gate ? '打进了坞门' : '没能破坞', vertical: true, extra: [para(L2.join('\n'), VW - 64, { size: 13, lh: 20 })], buttons: [btn('收兵回城', () => { closeLayer(); done() }, { main: true, h: 40 })] })
+    card({ kind: '战报', title: CS ? (res.gong.zhu ? '长社城下斩将' : res.gong.gate ? '杀进了长社城' : '长社城下受挫') : res.gong.zhu ? '樊家坞破了' : res.gong.gate ? '打进了坞门' : '没能破坞', vertical: true, extra: [para(L2.join('\n'), VW - 64, { size: 13, lh: 20 })], onClose: () => { globalThis.__holdNotices = false }, buttons: [btn('收兵回城', () => { closeLayer(); done() }, { main: true, h: 40 })] })
   }
   function cleanup() {
     PIXI.Ticker.shared.remove(loop); world.hooks.onGround = null; world.setHide(null)
     for (const c of sprites.values()) c.destroy({ children: true }); for (const s of [...ruins.values(), ...fires.values()]) s.destroy(); for (const d of dusts) d.s.destroy()
     zoneG?.destroy(); fx?.destroy(); flag?.destroy(); for (const s of campFire) s.destroy(); root.destroy({ children: true })
   }
-  globalThis.__siege = { G: () => G, orders, deploy: (k, i, j) => { sel = k; return world.hooks.onGround(i, j) }, plan: (k, i, j) => { if (B.PLANS[k].tap) { plan = k; return world.hooks.onGround(i, j) } orders.push({ s: G.step, kind: 'plan', k }) }, speed: v => { speed = v } }
+  globalThis.__siege = { G: () => G, orders, deploy: (k, i, j) => { sel = k; return world.hooks.onGround(i, j) }, plan: (k, i, j) => { if (B.PLANS[k].tap) { plan = k; return world.hooks.onGround(i, j) } orders.push({ s: G.step, kind: 'plan', k }) }, speed: v => { speed = v }, auto: autoDeploy }
   return { root, abort: async () => { await send('siege.abort', {}); cleanup() } }
 }

@@ -3,6 +3,7 @@ import { PIXI, sprite, text, rect } from '../px.js'
 import { store } from '../../../src/store.js'
 import { left, fmt } from '../../../src/time.js'
 import { C, nf, n1, tappable, icon } from './kit.js'
+import { fitText } from './layout.js'
 
 export function createHud(VW, VH, safe, H) {
   const root = new PIXI.Container(), top = safe.top + 6
@@ -28,9 +29,10 @@ export function createHud(VW, VH, safe, H) {
   // 第二行：政令、时间、道心、追剿
   const row2 = new PIXI.Container(); row2.y = top + 46; root.addChild(row2)
   const pol = new PIXI.Container(); pol.x = 8; tappable(pol, () => H.onGauge?.('policy')); pol.addChild(rect(58, 24, 0x8a2a1a, { r: 12, line: [1, 0xe3c27a] })); const polT = text('', { size: 12, color: 0xfff1d0, bold: true }); polT.x = 8; polT.y = 4; pol.addChild(polT); row2.addChild(pol)
-  const time = new PIXI.Container(); time.x = 72; const tw = VW - 72 - 8 - 2 * 74; time.addChild(rect(tw, 24, 0x6a1a10, { r: 4, line: [1, 0xc9a35a] })); const timeT = text('', { size: 12, color: 0xfff1d0, bold: true }); timeT.x = 8; timeT.y = 4; time.addChild(timeT); row2.addChild(time)
+  const time = new PIXI.Container(); time.x = 72; const tw = VW - 72 - 12 - 2 * 74; time.addChild(rect(tw, 32, 0x6a1a10, { r: 4, line: [1, 0xc9a35a] })); const nodeT = text('', { size: 11, color: 0xfff1d0, bold: true }), timeT = text('', { size: 10, color: 0xf6e3b4, lh: 12 }); time.addChild(nodeT, timeT); row2.addChild(time)
   tappable(time, () => H.onTime?.())
-  const gauge = (x, label, col, onTap) => { const g = new PIXI.Container(); g.x = x; g.addChild(rect(70, 24, 0x2a1a10, { r: 4, alpha: .85, line: [1, 0x8a6a3a] })); const t = text('', { size: 11, color: 0xfff1d0, bold: true }); t.x = 6; t.y = 1; g.addChild(t); const bar = rect(58, 4, col, { r: 2 }); bar.x = 6; bar.y = 17; g.addChild(rect(58, 4, 0x000000, { r: 2, alpha: .4 })).x = 6; g.children[g.children.length - 1].y = 17; g.addChild(bar); g._t = t; g._bar = bar; g._label = label; tappable(g, onTap); row2.addChild(g); return g }
+  pol.y = 4
+  const gauge = (x, label, col, onTap) => { const g = new PIXI.Container(); g.x = x; g.addChild(rect(70, 32, 0x2a1a10, { r: 4, alpha: .85, line: [1, 0x8a6a3a] })); const t = text('', { size: 11, color: 0xfff1d0, bold: true }); t.x = 6; t.y = 4; g.addChild(t); const bar = rect(58, 4, col, { r: 2 }); bar.x = 6; bar.y = 24; g.addChild(rect(58, 4, 0x000000, { r: 2, alpha: .4 })).x = 6; g.children[g.children.length - 1].y = 24; g.addChild(bar); g._t = t; g._bar = bar; g._label = label; tappable(g, onTap); row2.addChild(g); return g }
   const gDao = gauge(VW - 8 - 148, '道心', 0xe8b730, () => H.onGauge?.('dao')), gHunt = gauge(VW - 8 - 74, '追剿', 0xd2543a, () => H.onGauge?.('hunt'))
   // 悬浮：道坛、全城、军师、待办
   const altar = new PIXI.Container(); altar.x = VW - 60; altar.y = top + 82; const ai = sprite('assets/ui/icon_dao.webp', { w: 48, ax: 0, ay: 0 }); altar.addChild(ai); const al = text('道坛', { size: 11, color: 0xfff1d0, bold: true }); const alb = rect(44, 18, 0x8a2a1a, { r: 3 }); alb.x = 2; alb.y = 50; al.x = 24 - al.width / 2; al.y = 51; altar.addChild(alb, al); tappable(altar, () => H.onSect?.()); root.addChild(altar)
@@ -63,26 +65,32 @@ export function createHud(VW, VH, safe, H) {
   setTab('城池')
   function update() {
     const P = store.get('player'), m = store.meta; if (!P || store.get('siege') || globalThis.__sceneOn) { root.visible = false; return } root.visible = true   // 攻坞时整屏让给战场
-    nameT.text = P.name.length > 4 ? P.name.slice(0, 4) : P.name; rankT.text = P.phase === 'accum' ? '乡帅' : P.rank
-    for (const c of RES) c._t.text = nf(P.res[c._k])
+    nameT.text = P.name; rankT.text = P.phase === 'accum' ? '乡帅' : P.rank
+    fitText(nameT, RES[0].x - nameBox.x - 8, { size: 14 }); fitText(rankT, RES[0].x - nameBox.x - 8, { size: 11 })
+    for (const c of RES) { c._t.text = nf(P.res[c._k]); fitText(c._t, 78 - 26 - 6, { size: 13 }); c._t.y = (26 - c._t.height) / 2 }
     const blink = Math.floor(Date.now() / 400) % 2   // 粮只够两旬以内：粮那一格变红闪
     RES[0].children[0].tint = (P.grainXun ?? 9) <= 2 ? (blink ? 0xff6a50 : 0xffffff) : 0xffffff; RES[0]._t.style.fill = (P.grainXun ?? 9) <= 2 ? 0xffb0a0 : 0xfff1d0
     const cg = P.flags?.campGov || P.flags?.confessed, cl = P.phase === 'accum' ? (P.flags?.confessed ? '官' : '隐') : cg ? '官' : '黄'
     if (campT.text !== cl) { campT.text = cl; campG.clear().beginFill(cl === '黄' ? 0xc9961a : cl === '官' ? 0x2f4f78 : 0x5b4a3a).lineStyle(1.5, 0xfff1d0).drawCircle(10, 10, 10).endFill(); campT.x = 10 - campT.width / 2; campT.y = 10 - campT.height / 2 }
     polT.text = `令 ${n1(P.stats.policy)}/12`
+    fitText(polT, 46, { size: 12 }); polT.x = (58 - polT.width) / 2; polT.y = (24 - polT.height) / 2
     const l = left(m.nextXunAt)
-    timeT.text = `${m.node?.name || ''}  第 ${m.xunInNode ?? '—'} 旬  ${l > 0 ? '余 ' + fmt(l) : ''}`
+    nodeT.text = m.node?.name || ''; timeT.text = `第 ${m.xunInNode ?? '—'} 旬${l > 0 ? ' · 余 ' + fmt(l) : ''}`
+    fitText(nodeT, tw - 12, { size: 11 }); fitText(timeT, tw - 12, { size: 10 })
+    nodeT.x = (tw - nodeT.width) / 2; nodeT.y = 2
+    timeT.x = (tw - timeT.width) / 2; timeT.y = 30 - timeT.height
     gDao._t.text = `道心 ${Math.round(P.stats.daoXin)}`; gDao._bar.width = 58 * Math.min(1, P.stats.daoXin / 100)
     gHunt._t.text = `${P.phase === 'accum' ? '风声' : '追剿'} ${Math.round(P.stats.pressure)}`; gHunt._bar.width = 58 * Math.min(1, P.stats.pressure / 100)
+    fitText(gDao._t, 58, { size: 11 }); fitText(gHunt._t, 58, { size: 11 })
     gHunt._bar.tint = P.stats.pressure >= 70 ? (Math.floor(Date.now() / 400) % 2 ? 0xffffff : 0xff8a6a) : 0xffffff   // 追剿到 70 闪
     const n = (store.get('events')?.pending || []).length; badge.visible = n > 0; bt.text = String(n); bt.x = 10 - bt.width / 2; bt.y = 10 - bt.height / 2
     const s = store.get('advisor')?.headline || ''
-    if (s !== sayText) { sayText = s; say.removeChildren(); if (s) { const t = text(s, { size: 12, color: C.ink, wrap: 200 }); const b = rect(t.width + 16, t.height + 10, 0xf6ead0, { r: 8, line: [1, 0x8a6a3a] }); t.x = 8; t.y = 5; say.addChild(b, t) } }
+    if (s !== sayText) { sayText = s; say.removeChildren(); if (s) { const t = text(s, { size: 12, color: C.ink, wrap: Math.min(200, VW - 170) }); const b = rect(t.width + 20, t.height + 14, 0xf6ead0, { r: 8, line: [1, 0x8a6a3a] }); t.x = 10; t.y = 7; say.y = Math.min(12, 60 - b.height); say.addChild(b, t) } }
     tabs[1]._dot.visible = n > 0
     const away = store.get('stronghold')?.kind === 'wubao'   // 在别人的版图里：收起只对自己城有用的东西
     altar.visible = cur === '城池' && !away; mapB.visible = cur === '城池'; hall.visible = cur === '城池' && P.phase !== 'accum' && !away; adv.visible = cur === '城池' && !away; todo.visible = cur === '城池' && !away; visit.visible = cur === '城池' && away; if (away) mapB.y = top + 128; else mapB.y = top + 86
   }
   // 引导高亮用：按名字取屏幕上的位置
-  const rectOf = name => { const b = name === 'res' ? resBox : name === 'todo' ? todo : name === 'adviser' ? adv : tabs[TABS.findIndex(t => t[0] === name)]; if (!b) return null; const g = b.getBounds(), k = root.parent?.scale?.x || 1; return { x: g.x / k, y: g.y / k, w: g.width / k, h: g.height / k } }
+  const rectOf = name => { const b = name === 'res' ? resBox : name === 'altar' ? altar : name === 'todo' ? todo : name === 'adviser' ? adv : tabs[TABS.findIndex(t => t[0] === name)]; if (!b) return null; const g = b.getBounds(), k = root.parent?.scale?.x || 1; return { x: g.x / k, y: g.y / k, w: g.width / k, h: g.height / k } }
   return { root, update, setTab, rectOf, setMapLabel: s => { if (mapT.text !== s) { mapT.text = s; mapT.x = 30 - mapT.width / 2 } }, navH, topH: top + 112 }
 }

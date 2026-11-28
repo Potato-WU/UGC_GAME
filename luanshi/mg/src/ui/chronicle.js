@@ -3,8 +3,9 @@
 import { PIXI, sprite, text, rect } from '../px.js'
 import { store } from '../../../src/store.js'
 import { config } from '../../../src/api/index.js'
-import { tappable, btn, closeLayer } from './kit.js'
+import { tappable, btn, closeLayer, scroller } from './kit.js'
 import { card, para } from './common.js'
+import { fitText } from './layout.js'
 
 // 大势（墨字主干），按节点
 const MAIN = { 1: '三十六方\n同日起事', 2: '开仓放粮\n流民四集', 3: '皇甫嵩\n朱儁出兵', 4: '长社火起\n黄巾大败', 5: '波才败走\n颍川溃散', 6: '张角病死\n广宗城破', 7: '张宝战死\n改元中平' }
@@ -12,13 +13,14 @@ let seen = 0   // 已经演过的支流条数（新的那条用朱笔「写」�
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 
 export function renderChronicle(host, w, h) {
-  const root = new PIXI.Container(); host.addChild(root)
+  const viewport = scroller(w, h); host.addChild(viewport); const root = viewport.inner
   const P = store.get('player'), cur = store.meta.node?.id ?? 0, list = P?.chronicle || [], cfg = config()
   // 卷首
   const title = text('中平元年', { size: 26, color: 0xf1d79a, bold: true }); title.x = 16; title.y = 6; root.addChild(title)
-  const sub = text('墨字是天下大势，改不了；朱笔是你走出来的支流。', { size: 12, color: 0xc9a86a }); sub.x = 16; sub.y = 42; root.addChild(sub)
+  const sub = text('墨字是天下大势，改不了；朱笔是你走出来的支流。', { size: 12, color: 0xc9a86a, wrap: w - 32 }); sub.x = 16; sub.y = title.y + title.height + 8; root.addChild(sub)
   // 竹简
-  const top = 70, SH = Math.min(380, h - top - 70), CW = 96, X0 = 14, N = 7, full = X0 + N * CW + 20
+  const top = sub.y + sub.height + 12, CW = 96, X0 = 14, N = 7, full = X0 + N * CW + 20
+  let SH = Math.max(300, Math.min(380, h - top - 70))
   const view = new PIXI.Container(); view.x = 10; view.y = top; root.addChild(view)
   const vm = rect(w - 20, SH, 0xffffff); view.addChild(vm)
   const roll = new PIXI.Container(); roll.mask = vm; view.addChild(roll)
@@ -38,25 +40,29 @@ export function renderChronicle(host, w, h) {
     const im = sprite(`assets/scenes/n${n}.webp`, { h: 72, ax: .5, ay: .5 }); im.x = cx; im.y = 52
     const mk = new PIXI.Graphics().beginFill(0xffffff).drawCircle(cx, 52, 33).endFill(); im.mask = mk
     col.addChild(new PIXI.Graphics().beginFill(0x6b4a22).drawCircle(cx, 52, 36).endFill(), mk, im)
-    const tl = (node?.name || '').replace(/^[①-⑦]\s*/, '').slice(0, 5), tt = text(tl, { size: 13, color: 0xfbe7b0, bold: true }), tb = rect(tt.width + 12, 20, 0x8a5a26, { r: 3 })
-    tb.x = cx - tb.width / 2; tb.y = 92; tt.x = cx - tt.width / 2; tt.y = 93.5; col.addChild(tb, tt)
+    const tl = (node?.name || '').replace(/^[①-⑦]\s*/, ''), tt = fitText(text(tl, { size: 13, color: 0xfbe7b0, bold: true }), CW - 20), tb = rect(tt.width + 12, tt.height + 6, 0x8a5a26, { r: 3 })
+    tb.x = cx - tb.width / 2; tb.y = 90; tt.x = cx - tt.width / 2; tt.y = tb.y + 3; col.addChild(tb, tt)
     col.addChild(new PIXI.Graphics().beginFill(0x1c120a).drawCircle(cx, ry, passed ? 6 : 4).endFill())
     const tlv = (store.get('player')?.timeline || []).find(t => t.node === n && t.delta)
     if (tlv) { const sg = new PIXI.Container(), g = rect(44, 20, 0xfff1e0, { r: 3, alpha: .85, line: [1.6, 0xb3261b] }), st = text(tlv.delta > 0 ? '晚一旬' : '早一旬', { size: 11, color: 0xb3261b, bold: true }); st.x = 22 - st.width / 2; st.y = 3; sg.addChild(g, st); sg.x = cx + 8; sg.y = 18; sg.rotation = -.12; col.addChild(sg) }   // 全郡合力挪动了这一节
     const mt = text(passed ? MAIN[n] : '未至', { size: 15, color: 0x1c120a, bold: true, align: 'center', lh: 19 }); mt.x = cx - mt.width / 2; mt.y = ry + 14; col.addChild(mt)
     if (ch) {
       const ht = text(`史书：${ch.hist}`, { size: 11, color: 0x4a3a28, wrap: CW - 12, align: 'center', lh: 14 }); ht.x = cx - ht.width / 2; ht.y = ry + 60; col.addChild(ht)
-      const by = ry + 122
-      const draw = () => { red.lineStyle(2, 0xb3261b).moveTo(cx, ry + 64 + ht.height).bezierCurveTo(cx - 14, by - 26, cx + 10, by - 16, cx, by - 4) }   // 朱线从史书那一笔下面分出去，不压字
+      const by = ht.y + ht.height + 24
+      const draw = () => { red.lineStyle(2, 0xb3261b).moveTo(cx, ht.y + ht.height + 4).bezierCurveTo(cx - 14, by - 16, cx + 10, by - 12, cx, by - 4) }   // 朱线从史书那一笔下面分出去，不压字
       const yt = text(ch.branch ? ch.mine : '随史', { size: 15, color: ch.branch ? 0xb3261b : 0x7a6a50, bold: true, wrap: CW - 8, align: 'center', lh: 19 }); yt.x = cx - yt.width / 2; yt.y = by
+      SH = Math.max(SH, by + yt.height + (ch.branch ? 60 : 20))
       const extra = () => { if (!ch.branch) return; red.lineStyle(2.4, 0xb3261b).drawEllipse(cx, by + yt.height / 2, CW / 2 - 4, yt.height / 2 + 12)
         const sl = new PIXI.Container(); sl.addChild(rect(22, 34, 0xffeedd, { alpha: .4, line: [1.6, 0xb3261b] })); const st = text('支\n流', { size: 12, color: 0xb3261b, bold: true, lh: 14 }); st.x = 5; st.y = 3; sl.addChild(st); sl.x = cx + 22; sl.y = by + yt.height + 6; sl.rotation = .08; col.addChild(sl); return sl }
       const k = list.indexOf(ch)
       if (k < seen) { draw(); col.addChild(yt); extra() }
       else anim.push(async () => { draw(); yt.alpha = 0; col.addChild(yt); for (let a = 0; a <= 1; a += .1) { yt.alpha = a; await sleep(40) } const sl = extra(); if (sl) { sl.scale.set(2); sl.alpha = 0; for (let a = 0; a <= 1; a += .2) { sl.scale.set(2 - a); sl.alpha = a; await sleep(30) } } })
     } else if (passed && n < cur) { const t2 = text('（未记）', { size: 11, color: 0x7a6a50 }); t2.x = cx - t2.width / 2; t2.y = ry + 112; col.addChild(t2) }
-    if (passed) { const hit = rect(CW, SH, 0xffffff, { alpha: .001 }); hit.x = cx - CW / 2; col.addChild(hit); tappable(hit, () => detail(n, ch, cfg), { press: false }) }
+    if (passed) { const hit = rect(CW, SH, 0xffffff, { alpha: .001 }); hit.x = cx - CW / 2; hit._chronicleHit = true; col.addChild(hit); tappable(hit, () => detail(n, ch, cfg), { press: false }) }
   }
+  // 各列文字排完后统一卷高，较长的史实 / 支流可纵向滚动查看。
+  vm.height = SH; bam.height = SH
+  for (const col of roll.children) for (const hit of col.children || []) if (hit._chronicleHit) hit.height = SH
   // 横向拖动
   let x0 = 0, drag = null; const maxX = Math.max(0, full - (w - 20))
   const set = v => { x0 = Math.max(-maxX, Math.min(0, v)); roll.x = x0 }
@@ -65,11 +71,11 @@ export function renderChronicle(host, w, h) {
   view.on('globalpointermove', e => { if (drag) set(drag.s + (e.global.x - drag.x) / (view.worldTransform.a || 1)) })
   view.on('pointerup', () => { drag = null }); view.on('pointerupoutside', () => { drag = null })
   set(-Math.max(0, Math.min(maxX, (cur - 3) * CW)))   // 当前节点放到眼前
-  const tip = text(list.length ? '左右拖动看全卷 · 点任一节看「史 · 你 · 果」' : '节点大事件定了以后，这里会添上一笔。', { size: 12, color: 0xd9c08a }); tip.x = 16; tip.y = top + SH + 10; root.addChild(tip)
+  const tip = text(list.length ? '左右拖动看全卷 · 点任一节看「史 · 你 · 果」' : '节点大事件定了以后，这里会添上一笔。', { size: 12, color: 0xd9c08a, wrap: w - 32 }); tip.x = 16; tip.y = top + SH + 10; root.addChild(tip)
   const branches = list.filter(c => c.branch).length
-  if (list.length) { const sm = text(`至今 ${list.length} 处抉择，${branches} 处走出了支流`, { size: 13, color: 0xf1d79a, bold: true }); sm.x = 16; sm.y = top + SH + 32; root.addChild(sm) }
+  if (list.length) { const sm = text(`至今 ${list.length} 处抉择，${branches} 处走出了支流`, { size: 13, color: 0xf1d79a, bold: true, wrap: w - 32 }); sm.x = 16; sm.y = tip.y + tip.height + 8; root.addChild(sm) }
   ;(async () => { for (const f of anim) { if (root.destroyed) return; await f() } seen = list.length })()
-  return root
+  return viewport
 }
 function detail(n, ch, cfg) {
   const I = cfg?.nodeIntro?.[n], node = cfg?.nodes?.find(x => x.id === n)

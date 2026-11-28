@@ -139,12 +139,33 @@ function battleReport({ result, kind }) {
   else card({ kind: '战报', title: result.text, body: items.join(' · '), buttons: [btn('收兵', closeLayer, { main: true, h: 38 })] })
 }
 
+// ===================== 跨节点仪式（后端评估 §4）：黑场 → 旁白一句句浮出 → 这一节新开放的东西逐个长出来 → 再弹节点卡 =====================
+function nodeRite(n, I, then) {
+  const { VW, VH } = view(), M = modal({ w: VW, h: VH, dim: 1 }); M.panel.removeChildren(); M.panel.x = 0; M.panel.y = 0
+  const bg = rect(VW, VH, 0x000000); M.panel.addChild(bg)
+  const NO = /^[①-⑦]/.test(n.title || '') ? '' : ('①②③④⑤⑥⑦'[n.nodeId - 1] || ''), head = text(`${NO} ${n.title || ''}`, { size: 22, color: 0xe3ad2e, bold: true }); head.x = (VW - head.width) / 2; head.y = VH * .2; head.alpha = 0; M.panel.addChild(head)
+  const items = [head]; let y = VH * .2 + 56
+  for (const l of I.lines) { const t = text(l, { size: 16, color: 0xf3e3bd, wrap: VW - 64, align: 'center', lh: 24 }); t.x = (VW - t.width) / 2; t.y = y; t.alpha = 0; y += t.height + 14; M.panel.addChild(t); items.push(t) }
+  const nb = (cfg().buildings || []).filter(b => b.unlockNode === n.nodeId && !b.accumOnly).slice(0, 5), grow = []
+  if (nb.length) { y += 18; const cap = text('这一节新开放', { size: 12, color: 0xa08a60 }); cap.x = (VW - cap.width) / 2; cap.y = y; cap.alpha = 0; M.panel.addChild(cap); items.push(cap); y += 26
+    const cw = Math.min(76, (VW - 32) / nb.length); nb.forEach((b, k) => { const c = new PIXI.Container(); c.x = (VW - cw * nb.length) / 2 + cw * (k + .5); c.y = y + 34; const im = sprite(`assets/buildings/b_${b.key}.webp`, { w: cw - 8, ax: .5, ay: .5 }); const t = text(b.name, { size: 11, color: 0xf3e3bd }); t.x = -t.width / 2; t.y = 34; c.addChild(im, t); c.scale.set(0); M.panel.addChild(c); grow.push(c) }) }
+  const tip = text('点任意处继续', { size: 11, color: 0x6a5a4a }); tip.x = (VW - tip.width) / 2; tip.y = VH - 60; M.panel.addChild(tip)
+  let t0 = performance.now(), done = false
+  const finish = () => { if (done) return; done = true; PIXI.Ticker.shared.remove(f); closeLayer(); then() }
+  const f = () => { if (M.destroyed) return PIXI.Ticker.shared.remove(f); const s = (performance.now() - t0) / 1000
+    items.forEach((o, k) => { o.alpha = Math.max(0, Math.min(1, (s - .4 - k * .9) / .6)) })
+    const g0 = .4 + items.length * .9; grow.forEach((c, k) => { const u = Math.max(0, Math.min(1, (s - g0 - k * .35) / .35)); c.scale.set(u < 1 ? u * 1.15 : 1) })
+    if (s > g0 + grow.length * .35 + 2.2) finish() }
+  PIXI.Ticker.shared.add(f); bg.eventMode = 'static'; bg.on('pointertap', finish)
+}
+
 // ===================== 通知 =====================
-export function showNotice(n) {
-  const ack = () => send('notice.ack', { noticeId: n.id })
+export function showNotice(n, more = []) {
+  const ack = () => Promise.all([n, ...more].map(x => send('notice.ack', { noticeId: x.id })))
+  if (more.length) return card({ kind: '前因后果', title: `这一旬落地的 ${more.length + 1} 件事`, body: [n, ...more].map(x => `· ${x.title}：${x.text || ''}`).join(String.fromCharCode(10)), vertical: true, onClose: ack, buttons: [btn('知道了', closeLayer, { main: true, h: 38 })] })
   if (n.kind === 'node') {
     const I = cfg().nodeIntro[n.nodeId]; if (!I) return ack()
-    return card({ img: `assets/scenes/${I.art}.webp`, kind: '节点开场', title: n.title, body: I.lines.join('\n'), extra: [para(I.history, view().VW - 64, { size: 11, color: C.dim })], buttons: [btn('继续', closeLayer, { main: true, h: 40 })], onClose: ack })
+    return nodeRite(n, I, () => card({ img: `assets/scenes/${I.art}.webp`, kind: '节点开场', title: n.title, body: I.lines.join('\n'), extra: [para(I.history, view().VW - 64, { size: 11, color: C.dim })], buttons: [btn('继续', closeLayer, { main: true, h: 40 })], onClose: ack }))
   }
   if (n.kind === 'offline') {
     const d = n.delta || {}
@@ -171,7 +192,9 @@ export function openSect() {
   add(section(W, `谶语 · 已传 ${P.prophecy} / 16 字`, [flow(chen, W - 20, 4)]))
   const act = (name, sub, em, a, dis) => { const c = new PIXI.Container(), w = (W - 16) / 3; c.addChild(paper(w, 96, { r: 6, tone: 'lacquer', line: 0xc9a35a })); const t1 = text(name, { size: 18, color: 0xfff1d0, bold: true }); t1.x = w / 2 - t1.width / 2; t1.y = 8; const t2 = text(sub, { size: 10, color: 0xd9c08a, wrap: w - 10, align: 'center' }); t2.x = w / 2 - t2.width / 2; t2.y = 36; const t3 = text(em, { size: 10, color: 0xe3ad2e, wrap: w - 10, align: 'center' }); t3.x = w / 2 - t3.width / 2; t3.y = 66; c.addChild(t1, t2, t3); c.bw = w; c.bh = 96; c._dis = dis; if (dis) c.alpha = .5
     return tappable(c, async () => {
-      if (a === 'sermon') return pickTalent('派谁去布道', t => run(send('action.sermon', { talentId: t.id }), `${t.name} 出发布道，一旬后回来`), t => t.post !== 'away')
+      if (a === 'sermon') return pickTalent('派谁去布道', t => { const go = () => run(send('action.sermon', { talentId: t.id }), `${t.name} 出发布道，一旬后回来`)
+        if (t.post !== 'advisor') return go()   // 派走军师要先提醒：这一旬各方动向都只剩传闻，升帐也议不了事（试玩发现）
+        card({ kind: '派军师出门？', title: `${t.name}是你的军师`, body: '他出门这一旬，各方的动向你只能听到传闻：看不清是谁、几时来，升帐时也没有可议的事。', vertical: true, buttons: [btn('换个人', closeLayer, { main: true, h: 38 }), btn('照派', () => { closeLayer(); go() }, { h: 36 })] }) }, t => t.post !== 'away')
       const env = await run(send({ fushui: 'action.fushui', ritual: 'action.ritual', hide: 'action.hide' }[a], {}))
       if (env) { toast(a === 'fushui' ? `信众 +${env.data.followers}` : a === 'ritual' ? `道心 ${Math.round(env.data.daoXin)}` : `编伍 ${env.data.hidden}`); closeLayer(); openSect() }
     }) }
@@ -266,8 +289,8 @@ export function openEnding() {
   const P = store.get('player'), W = view().VW - 64
   if (P.ending) {
     const e = P.ending, c = e.card
-    return card({ img: 'assets/scenes/end.webp', kind: '中平元年征战录', title: e.name, body: e.text,
-      extra: [para(`信众 ${nf(c.followers)} · 兵员 ${nf(c.soldiers)} · 威望 ${nf(c.prestige)} · 长社：${{ rewrite: '改写历史', retreat: '全身而退', defeat: '照史实大败' }[c.changshe] || c.changshe}`, W, { size: 13, bold: true }),
+    return card({ img: 'assets/scenes/end.webp', kind: '中平元年征战录', title: e.name, body: e.text + (e.why ? String.fromCharCode(10) + `（${e.why}）` : ''),
+      extra: [para(`信众 ${nf(c.followers)} · 兵员 ${nf(c.soldiers)} · 威望 ${nf(c.prestige)}\n长社：${{ rewrite: '改写历史', retreat: '全身而退', defeat: '照史实大败' }[c.changshe] || c.changshe}`, W, { size: 13, bold: true }),
         section(W, '关键抉择', [para((c.choices || []).map(t => '· ' + t).join('\n') || '—', W - 20, { size: 12 })]),
         para('史实：十二月改元中平，黄巾主力皆败。第二幕「黑山与白波」敬请期待。', W, { size: 11, color: C.dim })],
       buttons: [btn('关闭', closeLayer, { h: 38 }), btn('分享征战录', () => { if (!share({ title: `中平元年征战录：我${e.name}，信众 ${nf(c.followers)}，威望 ${nf(c.prestige)}` })) toast('分享要在微信里打开小游戏才能用') }, { main: true, h: 38 })] })
@@ -275,7 +298,8 @@ export function openEnding() {
   const opts = P.endingOptions || []
   card({ img: 'assets/scenes/end.webp', kind: '幕终', title: '何去何从', vertical: true,
     buttons: opts.map(o => btn(`${o.name}${o.ok ? '' : '（条件未满足）'}`, async () => { if (await run(send('ending.branch', { branch: o.key }))) { closeLayer(); openEnding() } }, { main: o.ok, dis: !o.ok, w: W, h: 42 })),
-    extra: opts.map(o => para(`${o.name}：${o.text}`, W, { size: 12, color: o.ok ? C.ink : C.dim })) })
+    extra: opts.map(o => para(`${o.name}：${o.text}${o.why ? `
+　${o.ok ? '开路：' : '未开：'}${o.why}` : ''}`, W, { size: 12, color: o.ok ? C.ink : C.dim })) })
 }
 
 // ===================== 阵营选择（二月起义，必选；成品审核） =====================
@@ -293,28 +317,37 @@ const GUIDE = [null,
   { text: '光和六年冬。你在乡里设了道堂，暗中传教。', wait: 'ok' },
   { text: '粮、钱帛、信众在顶上。资源每旬自动到账；点资源栏看库存与收支。', wait: 'ok', target: 'res' },
   { text: '点一块空地，建第一座太平道坛。', wait: 'build' },
-  { text: '点城里的道堂，在里面招一个来投的人，再到建筑卡里让他当管事。', wait: 'steward' },
+  { text: '点城里的道堂（点房子），在「门下来投」里收留一个人。等太平道坛建好，再点坛，让他当管事。', wait: 'recruit' },
   { text: '右下角的卷轴是待办事件，处理一张。', wait: 'event', target: 'todo' },
-  { text: '看看郡图：邻乡、坞堡、草寇都在上面，按真实地理摆。', wait: 'ok', target: '郡图' },
+  { text: '起事要有兵：右上角道坛里「暗中编伍」，每旬把一部分信众悄悄编成队伍；建藏兵窖能编得更多。起事那天他们就是你的道众。', wait: 'ok', target: 'altar' },
+  { text: '看看郡图：邻乡、坞堡、草寇都在上面，按真实地理摆。起事后先建校场征兵。', wait: 'ok', target: '郡图' },
   { text: '起事后郡里各方都会动：郡图 → 各方里看谁要来、几旬到；怎么应对，到军帐升帐和众人议。', wait: 'ok', target: '军帐' },
-  { text: '谋士说的不一定是真的。城里头顶「！」的小人、斥候和烽燧的回报都能传进帐里当面对质。', wait: 'ok', target: 'adviser' },
   { text: '真打一仗：起事后到郡图点「樊氏坞堡」→ 出兵，选进兵路线，进它的版图布兵、用计、抢三功。征兵、换装在城里的校场和武库。', wait: 'ok', target: '郡图' },
-  { text: '今日目标：① 升一次帐，挑一个人的话追问到底；② 排满工匠队；③ 攻一次樊家坞，至少破门。做完明天再来，天下大势在史书里看。', wait: 'ok', target: '史书' }]
+  { text: () => store.get('player')?.phase === 'accum' ? '今日目标（积累期）：① 排满工匠队，把道坛、民居升起来；② 道坛里「暗中编伍」，攒够起事的兵；③ 处理手上的事件，留意告密的风声。起事后再去升帐、攻坞。' : '今日目标：① 升一次帐，挑一个人的话追问到底；② 排满工匠队；③ 攻一次樊家坞，至少破门。做完明天再来，天下大势在史书里看。', wait: 'ok', target: '史书' }]   // 按阶段给（修理顺序 13）
+// 评委速览的五步：十分钟看完核心玩法
+const GUIDE_JUDGE = [null,
+  { text: '评委速览：这是 ② 开仓聚众，你是一县渠帅，手里有兵 600。下面四步带你看完这一幕的核心玩法。', wait: 'ok' },
+  { text: '点「军帐」升帐：谋士、武将会各说各的，还会互相驳。拿竹简追问、拿卷宗传证人对质、递令箭采纳；议定「出兵压服」樊家，帐中记里能直接出兵。', wait: 'ok', target: '军帐' },
+  { text: '右下角的卷轴：事件在现场演——人群走到城门口或粥棚前，问在场的人，走近看三个人。看出来的东西才会解锁带★的办法。', wait: 'event', target: 'todo' },
+  { text: '郡图 → 点「樊氏坞堡」→ 出兵：选进兵路线，在它的版图上布兵、用计，抢破门、夺仓、擒主三功。', wait: 'ok', target: '郡图' },
+  { text: '最后看「史书」：墨字是改不了的天下大势，朱笔是你走出来的支流；节点早来、晚来也盖着印。', wait: 'ok', target: '史书' }]
 let guideBox = null, rectOf = () => null
 let guideFold = false   // 引导卡可以收成左下角一个头像，免得挡建筑（待完善清单 #18）
 export function setupGuide(container, rects) { guideBox = container; rectOf = rects }
 export function runGuide() {
   const P = store.get('player'); if (!P || P.guide.done || !guideBox) return
-  const step = P.guide.step, G = GUIDE[step]; guideBox.removeChildren(); if (!G) return
+  const GD = P.guide.judge ? GUIDE_JUDGE : GUIDE, step = P.guide.step, G = GD[step]; guideBox.removeChildren(); if (!G) return
   const { VW, VH } = view(), w = VW - 24
   const c = new PIXI.Container(); c.x = 12
   if (guideFold) { const m = medal({ por: 'adviser' }, 46), dot = new PIXI.Graphics().beginFill(0xd23a2a).lineStyle(1.5, 0xfff1d0).drawCircle(0, 0, 6).endFill(); dot.x = 42; dot.y = 4; m.addChild(dot); m.x = VW - 58; m.y = VH - (globalThis.__navH || 90) - 200; guideBox.addChild(m); tappable(m, () => { guideFold = false; runGuide() }); globalThis.__guide = what => { if (what === G.wait) { guideFold = false; guideBox.removeChildren(); send('guide.step', { step }).then(runGuide) } }; return }
-  const t = para(`第 ${step} / 10 步  ${G.text}`, w - 70, { size: 13 }), h = Math.max(70, t.height + 46)
+  const t = para(`第 ${step} / ${GD.length - 1} 步  ${typeof G.text === 'function' ? G.text() : G.text}`, w - 76, { size: 13 })
+  const b = G.wait === 'ok' ? btn('好', next, { main: true, h: 32, w: 70 }) : null
+  const footerH = Math.max(28, b?.bh || 0), footerY = Math.max(54, 10 + t.height) + 10, h = footerY + footerH + 10
   c.addChild(paper(w, h, { r: 8, line: 0xc0301e })); const md = medal({ por: 'adviser' }, 44); md.x = 8; md.y = 10; t.x = 60; t.y = 10; c.addChild(md, t)
-  const next = async () => { guideBox.removeChildren(); await send('guide.step', { step }); runGuide() }
-  const fold = text('收起', { size: 12, color: C.dim }); fold.x = 60; fold.y = h - 22; c.addChild(fold); tappable(fold, () => { guideFold = true; runGuide() })
-  const sk = text('跳过引导', { size: 12, color: C.dim }); sk.x = w - sk.width - 10; sk.y = h - 22; c.addChild(sk); tappable(sk, async () => { guideBox.removeChildren(); await send('guide.step', { step: 10 }) })
-  if (G.wait === 'ok') { const b = btn('好', next, { main: true, h: 32, w: 70 }); b.x = w - b.bw - 90; b.y = h - 38; c.addChild(b) }
+  async function next() { guideBox.removeChildren(); await send('guide.step', { step }); runGuide() }
+  const fold = text('收起', { size: 12, color: C.dim }); fold.x = 60; fold.y = footerY + (footerH - fold.height) / 2; c.addChild(fold); tappable(fold, () => { guideFold = true; runGuide() })
+  const sk = text('跳过引导', { size: 12, color: C.dim }); sk.x = w - sk.width - 12; sk.y = footerY + (footerH - sk.height) / 2; c.addChild(sk); tappable(sk, async () => { guideBox.removeChildren(); await send('guide.step', { step: 10 }) })
+  if (b) { b.x = (fold.x + fold.width + sk.x - b.bw) / 2; b.y = footerY; c.addChild(b) }
   c.y = VH - (globalThis.__navH || 90) - h - 8; guideBox.addChild(c)
   const r = G.target && rectOf(G.target)
   if (r) { const hl = new PIXI.Graphics().lineStyle(3, 0xffd27a).drawRoundedRect(r.x - 4, r.y - 4, r.w + 8, r.h + 8, 8); guideBox.addChild(hl); const blink = () => { if (hl.destroyed) return PIXI.Ticker.shared.remove(blink); hl.alpha = .5 + .5 * Math.sin(performance.now() / 200) }; PIXI.Ticker.shared.add(blink) }

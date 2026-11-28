@@ -1,6 +1,7 @@
 // 各页、各弹层共用的小部件（Pixi）：头像章、人才卡、分页条、选项按钮、对比条、折线图、纸面小节、卡片弹窗、得奖演出。
 import { PIXI, sprite, text, rect } from '../px.js'
 import { C, nf, btn, tappable, paper, modal, closeLayer, view, scroller } from './kit.js'
+import { fitText, wrapText, constrain, coverImage } from './layout.js'
 export const por = t => t?.por ? `assets/ui/por_${t.por}.webp` : null
 export const fig = t => t?.por ? `assets/ui2/fig_${t.por}.webp` : null
 export const POST_NAME = { steward: '管事', officer: '军官', advisor: '军师', away: '外派', idle: '空闲' }
@@ -18,13 +19,14 @@ export const stars = n => '★'.repeat(n || 0)
 // 人才卡（名册格子）
 export function talentCard(t, w, onTap, extra = '') {
   const h = Math.round(w * 1.32), c = new PIXI.Container()
+  const nm = fitText(text(t.name, { size: 13, color: 0xfff1d0, bold: true }), w - 16), st = text(stars(t.star), { size: 10, color: 0xe3ad2e }), footerH = nm.height + st.height + 16
   c.addChild(rect(w, h, 0x2a1a10, { r: 6, line: [2, STAR_COL[Math.min(5, t.star)] || 0x8a6a3a] }))
   const face = sprite(por(t) || 'assets/ui/por_a1.webp', { w: w - 8, ax: .5, ay: 0 }); face.x = w / 2; face.y = 4
-  const m = rect(w - 8, h - 46, 0xffffff, { r: 4 }); m.x = 4; m.y = 4; face.mask = m; c.addChild(m, face)
-  const shade = rect(w, 42, 0x1c120c, { alpha: .85 }); shade.y = h - 42; c.addChild(shade)
-  const nm = text(t.name, { size: 13, color: 0xfff1d0, bold: true }); nm.x = (w - nm.width) / 2; nm.y = h - 41; c.addChild(nm)
-  const st = text(stars(t.star), { size: 10, color: 0xe3ad2e }); st.x = (w - st.width) / 2; st.y = h - 24; c.addChild(st)
-  const sub = text(extra || (POST_NAME[t.post] || '') + (t.yanyi ? '·演义' : ''), { size: 9, color: 0xd9c08a }); sub.x = w - sub.width - 4; sub.y = 6; if (sub.text) { const sb = rect(sub.width + 6, 15, 0x1c120c, { r: 3, alpha: .8 }); sb.x = sub.x - 3; sb.y = 5; c.addChild(sb, sub) }
+  const m = rect(w - 8, h - footerH - 4, 0xffffff, { r: 4 }); m.x = 4; m.y = 4; face.mask = m; c.addChild(m, face)
+  const shade = rect(w, footerH, 0x1c120c, { alpha: .9 }); shade.y = h - footerH; c.addChild(shade)
+  nm.x = (w - nm.width) / 2; nm.y = h - footerH + 6; c.addChild(nm)
+  st.x = (w - st.width) / 2; st.y = nm.y + nm.height + 4; c.addChild(st)
+  const sub = fitText(text(extra || (POST_NAME[t.post] || '') + (t.yanyi ? '·演义' : ''), { size: 9, color: 0xd9c08a }), w - 16, { min: 8 }); sub.x = w - sub.width - 8; sub.y = 7; if (sub.text) { const sb = rect(sub.width + 6, sub.height + 4, 0x1c120c, { r: 3, alpha: .8 }); sb.x = sub.x - 3; sb.y = 5; c.addChild(sb, sub) }
   c.bw = w; c.bh = h
   return onTap ? tappable(c, onTap) : c
 }
@@ -34,7 +36,7 @@ export function tabsBar(list, cur, onPick, { w = 0, dots = {}, h = 32 } = {}) {
   list.forEach((name, n) => {
     const b = new PIXI.Container(), on = name === cur; b.x = n * bw
     b.addChild(rect(bw - 4, h, on ? 0x8a2a1a : 0x4a2e1a, { r: 5, line: [1, on ? 0xe3c27a : 0x7a5a30] }))
-    const t = text(name, { size: 13, color: on ? 0xfff1d0 : 0xd9c08a, bold: true }); t.x = (bw - 4 - t.width) / 2; t.y = (h - t.height) / 2; b.addChild(t)
+    const t = fitText(text(name, { size: 13, color: on ? 0xfff1d0 : 0xd9c08a, bold: true }), bw - 20); t.x = (bw - 4 - t.width) / 2; t.y = (h - t.height) / 2; b.addChild(t)
     if (dots[name]) { const d = new PIXI.Graphics().beginFill(0xd23a2a).drawCircle(bw - 12, 7, 4).endFill(); b.addChild(d) }
     tappable(b, () => onPick(name)); c.addChild(b)
   })
@@ -42,18 +44,19 @@ export function tabsBar(list, cur, onPick, { w = 0, dots = {}, h = 32 } = {}) {
 }
 // 小按钮（选项、岗位）
 export function chip(label, onTap, { on = false, dis = false, size = 12 } = {}) {
-  const t = text(label, { size, color: on ? 0xfff1d0 : C.ink, bold: true }), w = t.width + 16, h = size + 16, c = new PIXI.Container()
-  c.addChild(rect(w, h, on ? 0x8a2a1a : 0xf0e0be, { r: 4, line: [1, 0x8a6a3a] })); t.x = 8; t.y = (h - t.height) / 2; c.addChild(t)
-  c.bw = w; c.bh = h; c._dis = dis; if (dis) c.alpha = .45
+  const t = text(label, { size, color: on ? 0xfff1d0 : C.ink, bold: true }), w = t.width + 16, c = new PIXI.Container(), bg = new PIXI.Graphics()
+  c.addChild(bg, t)
+  c.resize = width => { wrapText(t, Math.max(1, width - 20)); t.style.align = 'center'; const h = Math.max(size + 16, t.height + 12); bg.clear().lineStyle(1, 0x8a6a3a).beginFill(on ? 0x8a2a1a : 0xf0e0be).drawRoundedRect(0, 0, width, h, 4).endFill(); t.x = (width - t.width) / 2; t.y = (h - t.height) / 2; c.bw = width; c.bh = h }
+  c.resize(Math.min(w + 4, view().VW - 48)); c._dis = dis; if (dis) c.alpha = .45
   return tappable(c, onTap)
 }
 // 一行排不下自动换行
-export function flow(items, w, gap = 6) { const c = new PIXI.Container(); let x = 0, y = 0, lh = 0; for (const it of items) { const iw = it.bw || it.width, ih = it.bh || it.height; if (x && x + iw > w) { x = 0; y += lh + gap; lh = 0 } it.x = x; it.y = y; c.addChild(it); x += iw + gap; lh = Math.max(lh, ih) } c.bh = y + lh; return c }
+export function flow(items, w, gap = 6) { const c = new PIXI.Container(); for (const it of items) c.addChild(it); c.layout = width => { let x = 0, y = 0, lh = 0; for (const it of items) { constrain(it, width); const iw = it.bw || it.width, ih = it.bh || it.height; if (x && x + iw > width) { x = 0; y += lh + gap; lh = 0 } it.x = x; it.y = y; x += iw + gap; lh = Math.max(lh, ih) } c.bw = width; c.bh = y + lh }; c.layout(w); return c }
 // 对比条
 export function vsBar(w, a, b, la, lb, h = 22) {
   const c = new PIXI.Container(), k = Math.max(.12, Math.min(.88, a / Math.max(1, a + b)))
   c.addChild(rect(w, h, 0x3a4a6a, { r: 4 })); c.addChild(rect(w * k, h, 0xb0281c, { r: 4 }))
-  const t1 = text(la, { size: 12, color: 0xfff1d0, bold: true }), t2 = text(lb, { size: 12, color: 0xfff1d0, bold: true }); t1.x = 6; t1.y = (h - t1.height) / 2; t2.x = w - t2.width - 6; t2.y = t1.y; c.addChild(t1, t2)
+  const t1 = fitText(text(la, { size: 12, color: 0xfff1d0, bold: true }), w / 2 - 12), t2 = fitText(text(lb, { size: 12, color: 0xfff1d0, bold: true }), w / 2 - 12); t1.x = 6; t1.y = (h - t1.height) / 2; t2.x = w - t2.width - 6; t2.y = (h - t2.height) / 2; c.addChild(t1, t2)
   c.bw = w; c.bh = h; return c
 }
 // 折线图
@@ -64,32 +67,45 @@ export function chart(w, h, series) {
 }
 // 纸面小节：标题 + 内容
 export function section(w, title, nodes, { tone = 'silk', gap = 6 } = {}) {
-  const c = new PIXI.Container(), inner = new PIXI.Container(); let y = 8
-  if (title) { const t = text(title, { size: 14, color: tone === 'silk' ? C.ink : 0xf6e3b4, bold: true }); t.x = 10; t.y = y; inner.addChild(t); y += t.height + 4 }
-  for (const n of nodes) { if (!n) continue; n.x = n.x || 10; n.y = y; inner.addChild(n); y += (n.bh || n.height) + gap }
-  c.addChild(paper(w, y + 4, { r: 6, tone }), inner); c.bw = w; c.bh = y + 4; return c
+  const c = new PIXI.Container(), inner = new PIXI.Container(), pad = 12; let y = pad
+  if (title) { const t = para(title, w - pad * 2, { size: 14, color: tone === 'silk' ? C.ink : 0xf6e3b4, bold: true }); t.x = pad; t.y = y; inner.addChild(t); y += t.height + 6 }
+  for (const n of nodes) { if (!n) continue; n.x = Math.max(pad, n.x || 0); constrain(n, w - n.x - pad); n.y = y; inner.addChild(n); y += (n.bh || n.height) + gap }
+  const H = y + pad - (nodes.some(Boolean) ? gap : 0)
+  c.addChild(paper(w, H, { r: 6, tone }), inner); c.bw = w; c.bh = H; return c
 }
 export function para(s, w, { size = 13, color = C.ink, lh = 0, bold = false } = {}) { return text(s, { size, color, wrap: w, lh: lh || Math.round(size * 1.55), bold }) }
 // 卡片弹窗（事件卡、通知、确认）：kind 小标题、title、正文、按钮列
 export function card({ kind = '', title = '', body = '', img = null, extra = [], buttons = [], w = 0, onClose = null, vertical = false }) {
   const { VW, VH } = view(), W = w || VW - 32
-  const parts = []; let y = 0
+  let y = 0
   const inner = new PIXI.Container()
-  if (img) { const s = sprite(img, { w: W, ax: 0, ay: 0 }); const m = rect(W, Math.round(W * .45), 0xffffff, { r: 10 }); s.mask = m; inner.addChild(m, s); y = Math.round(W * .45) + 8 }
+  if (img) { const H = Math.round(W * .45); inner.addChild(coverImage(img, W, H, { r: 10 })); y = H + 8 }
   const pad = 16
-  if (kind) { const t = text(kind, { size: 11, color: C.red2, bold: true }); t.x = pad; t.y = y + 8; inner.addChild(t); y += 26 } else y += 10
+  if (kind) { const t = para(kind, W - pad * 2, { size: 11, color: C.red2, bold: true }); t.x = pad; t.y = y + 8; inner.addChild(t); y = t.y + t.height + 8 } else y += pad
   if (title) { const t = text(title, { size: 19, color: C.ink, bold: true, wrap: W - pad * 2 }); t.x = pad; t.y = y; inner.addChild(t); y += t.height + 8 }
   if (body) { const t = para(body, W - pad * 2); t.x = pad; t.y = y; inner.addChild(t); y += t.height + 10 }
-  for (const n of extra) { n.x = n.x || pad; n.y = y; inner.addChild(n); y += (n.bh || n.height) + 8 }
+  for (const n of extra) { if (!n) continue; n.x = Math.max(pad, n.x || 0); constrain(n, W - n.x - pad); n.y = y; inner.addChild(n); y += (n.bh || n.height) + 12 }
   // 按钮
   if (buttons.length) {
-    if (vertical) { for (const b of buttons) { b.x = pad; b.y = y; inner.addChild(b); y += b.bh + 8 } }
-    else { let x = W - pad; const bs = [...buttons].reverse(); for (const b of bs) { x -= b.bw; b.x = x; b.y = y + 4; inner.addChild(b); x -= 10 } y += 54 }
+    const rows = []; let row = [], used = 0
+    for (const b of buttons) {
+      constrain(b, W - pad * 2)
+      if (row.length && (vertical || used + 10 + b.bw > W - pad * 2)) { rows.push(row); row = []; used = 0 }
+      row.push(b); used += (row.length > 1 ? 10 : 0) + b.bw
+    }
+    if (row.length) rows.push(row)
+    y += 4
+    for (const r of rows) {
+      const rh = Math.max(...r.map(b => b.bh)), rw = r.reduce((a, b) => a + b.bw, 0) + (r.length - 1) * 10
+      let x = vertical ? (W - rw) / 2 : W - pad - rw
+      for (const b of r) { b.x = x; b.y = y + (rh - b.bh) / 2; inner.addChild(b); x += b.bw + 10 }
+      y += rh + 10
+    }
   }
-  y += 8
+  y += pad
   const M = modal({ w: W, h: Math.min(VH - 60, y), onClose })
   if (y > VH - 60) { // 太长：做成可滚动
-    const sc = scroller(W, VH - 60); sc.inner.addChild(inner); M.panel.addChild(sc)
+    const sc = scroller(W, M.h - 16); sc.y = 8; sc.inner.addChild(inner); M.panel.addChild(sc)
   } else M.panel.addChild(inner)
   return M
 }

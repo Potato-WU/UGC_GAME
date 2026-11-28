@@ -20,6 +20,7 @@ export const COMMANDS = {
   'army.conscript':    { kind: 'write', payload: '{ mode: "stop"|"normal"|"urgent" }' },
   'army.refit':        { kind: 'write', payload: '{ from, to, count }' },   // 换装进训练槽；to = "daozhong" 为退回
   'army.drill':        { kind: 'write', payload: '{ unit }' },
+  'trade.grain':       { kind: 'write', payload: '{}' },                    // 集市 / 官仓花钱买粮：每旬 1 次，粮 +500（钱帛 300 / 350 / 450 按节点）
   'army.feast':        { kind: 'write', payload: '{}' },                    // 犒军：耗酒 = 兵员 ÷ 100 坛，1 点，每旬 1 次（补充篇 23.5）
   'ward.pacify':       { kind: 'write', payload: '{ wardId }' },               // 安抚未归附的里：1 点 + 粮 300（据点版图设计.md）
   'defense.plan':      { kind: 'write', payload: '{ plan: "closed"|"sortie"|"inner"|"tribute" }' }, // 守城预案（第十七节），不花政令点
@@ -77,6 +78,7 @@ export const COMMANDS = {
   'siege.pledge':      { kind: 'write', payload: '{ goal }' },              // 开打前让将领立军令状：gate / cang / zhu
   'siege.abort':       { kind: 'write', payload: '{}' },
   'demo.event':        { kind: 'demo',  payload: '{ cardId }' },             // 演示：直接发一张事件卡
+  'demo.judge':        { kind: 'demo',  payload: '{}' },                    // 评委速览：从 ② 开局、资源备好、时钟 60 倍
   'demo.visit':        { kind: 'demo',  payload: '{ target? }' },               // 演示：城池画面切到别人的版图（坞堡），不带 target 切回
   'demo.clock':        { kind: 'demo',  payload: '{ xun } | { mode: "auto", untilXun }' },
 }

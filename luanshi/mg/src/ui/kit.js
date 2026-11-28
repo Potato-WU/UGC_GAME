@@ -1,6 +1,7 @@
 // 小游戏界面组件（Pixi）：按钮、半屏面板、弹窗、滚动区、提示、图标。坐标单位是设计宽 390 的逻辑像素。
 import { PIXI, sprite, text, rect, tex, ready, FONT } from '../px.js'
 import { vibrate } from '../plat.js'
+import { fitText, wrapText, constrain } from './layout.js'
 export const C = { ink: 0x3b2416, paper: 0xf3e6c4, paper2: 0xe9d8b0, red: 0x8a2a1a, red2: 0xb0281c, gold: 0xe3ad2e, wood: 0x5b3a1e, dim: 0x7a5a30, good: 0x2f5a22, bad: 0x8a2a1a, white: 0xfbf4e3 }
 export const nf = n => Math.floor(n ?? 0).toLocaleString('en-US')
 export const n1 = n => (Math.round((n ?? 0) * 10) / 10).toString()
@@ -23,15 +24,24 @@ export function tappable(node, onTap, { press = true } = {}) {
 // ---------- 按钮 ----------
 export function btn(label, onTap, { main = false, w = 0, h = 40, size = 15, dis = false, cost = 0, color = null } = {}) {
   const c = new PIXI.Container(), t = text(label, { size, color: main ? 0xfff1d0 : 0xf6e3b4, bold: true, stroke: [0x2a1608, 2] })
-  const W = Math.max(w || 0, t.width + 36 + (cost ? 26 : 0))
+  const W = Math.min(VW - 32, w || Math.max(68, t.width + 36 + (cost ? 26 : 0)))
   const src = main ? 'assets/ui2/btn_main.webp' : 'assets/ui2/btn_wood.webp'
   const bg = new PIXI.NineSlicePlane(ready.get(src) || PIXI.Texture.WHITE, 46, 20, 46, 20)
   if (!ready.get(src)) { bg.tint = main ? 0xa8321e : 0xd9b98a; tex(src).then(tt => { if (tt && !bg.destroyed) { bg.texture = tt; bg.tint = 0xffffff } }) }
-  bg.width = W; bg.height = h; c.addChild(bg)
-  t.x = (W - t.width - (cost ? 26 : 0)) / 2; t.y = (h - t.height) / 2 - 1; c.addChild(t)
-  if (cost) { const k = new PIXI.Container(), g = new PIXI.Graphics().beginFill(0x8a2a1a).lineStyle(1, 0xf3d18a).drawCircle(10, 10, 10).endFill(), tt = text('令' + cost, { size: 9, color: 0xfff1d0, bold: true }); tt.x = 10 - tt.width / 2; tt.y = 10 - tt.height / 2; k.addChild(g, tt); k.x = W - 30; k.y = h / 2 - 10; c.addChild(k) }
+  c.addChild(bg, t)
+  let badge = null
+  if (cost) { const k = badge = new PIXI.Container(), g = new PIXI.Graphics().beginFill(0x8a2a1a).lineStyle(1, 0xf3d18a).drawCircle(10, 10, 10).endFill(), tt = fitText(text('令' + cost, { size: 9, color: 0xfff1d0, bold: true }), 18, { min: 8 }); tt.x = 10 - tt.width / 2; tt.y = 10 - tt.height / 2; k.addChild(g, tt); c.addChild(k) }
+  c.resize = width => {
+    const widthIn = Math.max(1, width - 28 - (cost ? 26 : 0))
+    t.style.align = 'center'; wrapText(t, widthIn)
+    const H = Math.max(h, t.height + 12)
+    bg.width = width; bg.height = H
+    t.x = 14 + (widthIn - t.width) / 2; t.y = (H - t.height) / 2
+    if (badge) { badge.x = width - 30; badge.y = (H - 20) / 2 }
+    c.bw = width; c.bh = H
+  }
+  c.resize(W)
   c._dis = dis; if (dis) c.alpha = .5
-  c.bw = W; c.bh = h
   return tappable(c, onTap)
 }
 
@@ -53,13 +63,14 @@ export function scroller(w, h) {
   const box = new PIXI.Container(), inner = new PIXI.Container(), m = rect(w, h, 0xffffff); box.addChild(m, inner); inner.mask = m
   const hitbg = rect(w, h, 0xffffff, { alpha: .001 }); box.addChildAt(hitbg, 0); box.eventMode = 'static'
   let y = 0, v = 0, drag = null
-  const maxY = () => Math.max(0, inner.height - h + 12)
+  // inner 被 mask 后 bounds 可能只剩可视区；滚动范围必须读未裁切的子节点。
+  const maxY = () => Math.max(0, inner.children.reduce((bottom, n) => Math.max(bottom, n.y + (n.bh || n.height)), 0) - h + 12)
   const set = ny => { y = Math.max(-maxY(), Math.min(0, ny)); inner.y = y }
   box.on('pointerdown', e => { drag = { y0: e.global.y, s: y, t: performance.now() }; v = 0 })
   box.on('globalpointermove', e => { if (!drag) return; const sc = box.worldTransform.d || 1, ny = drag.s + (e.global.y - drag.y0) / sc; v = (ny - y); set(ny) })
   const end = () => { drag = null }
   box.on('pointerup', end); box.on('pointerupoutside', end)
-  PIXI.Ticker.shared.add(() => { if (!drag && Math.abs(v) > .3) { set(y + v); v *= .92 } })
+  const tick = () => { if (box.destroyed) return PIXI.Ticker.shared.remove(tick); if (!drag && Math.abs(v) > .3) { set(y + v); v *= .92 } }; PIXI.Ticker.shared.add(tick)
   box.inner = inner; box.reset = () => set(0); box.vw = w; box.vh = h
   return box
 }
@@ -77,7 +88,7 @@ export function sheet(title, { h = Math.round(VH * .62), onClose = null, right =
   const bg = paper(VW, h + 12, { r: 14, tone: 'plank', line: 0xc9a35a }); P.addChild(bg)
   P.eventMode = 'static'   // 吃掉点击，免得点穿
   const grab = rect(44, 4, 0xe8d3a5, { r: 2, alpha: .7 }); grab.x = VW / 2 - 22; grab.y = 7; P.addChild(grab)
-  const t = text(title, { size: 19, color: 0xf6e3b4, bold: true }); t.x = 16; t.y = 16; P.addChild(t)
+  const t = fitText(text(title, { size: 19, color: 0xf6e3b4, bold: true }), VW - 76 - (right ? right.width + 10 : 0), { min: 13 }); t.x = 16; t.y = 16; P.addChild(t)
   const x = closeBtn(); x.x = VW - 44; x.y = 12; P.addChild(x)
   if (right) { right.x = VW - 54 - right.width; right.y = 18; P.addChild(right) }
   const body = new PIXI.Container(); body.y = 56; P.addChild(body)
@@ -88,7 +99,7 @@ export function sheet(title, { h = Math.round(VH * .62), onClose = null, right =
 export function modal({ w = VW - 40, h = 300, onClose = null, dim = .55 } = {}) {
   const root = new PIXI.Container()
   const scrim = rect(VW, VH, 0x000000, { alpha: dim }); scrim.eventMode = 'static'; root.addChild(scrim)
-  const P = new PIXI.Container(); P.x = (VW - w) / 2; P.y = Math.max(40, (VH - h) / 2); root.addChild(P)
+  const P = new PIXI.Container(); P.x = (VW - w) / 2; P.y = Math.max(0, (VH - h) / 2); root.addChild(P)
   P.addChild(paper(w, h, { r: 10 })); P.eventMode = 'static'
   stack.push({ node: root, onClose }); layers.addChild(root)
   root.panel = P; root.w = w; root.h = h
@@ -124,12 +135,29 @@ export function icon(k, size = 16) { return sprite(`assets/ui/icon_${ICON_FILE[k
 export function row(w, label, value, { size = 14, color = C.ink, vcolor = C.ink, ico = null } = {}) {
   const c = new PIXI.Container(); let x = 0
   if (ico) { const i = icon(ico, size + 2); c.addChild(i); x = size + 6 }
-  const a = text(label, { size, color }); a.x = x; c.addChild(a)
-  const b = text(value, { size, color: vcolor, bold: true }); b.x = w - b.width; c.addChild(b)
-  const ln = rect(w, 1, 0x8a6a3a, { alpha: .25 }); ln.y = Math.max(a.height, b.height) + 4; c.addChild(ln)
+  const b = text(value, { size, color: vcolor, bold: true }); wrapText(b, Math.max(1, w - x)); b.x = w - b.width
+  const a = text(label, { size, color }); wrapText(a, Math.max(1, w - x)); a.x = x
+  b.y = a.width + b.width + x + 10 <= w ? 0 : a.height + 4
+  c.addChild(a, b)
+  const ln = rect(w, 1, 0x8a6a3a, { alpha: .25 }); ln.y = Math.max(a.height, b.y + b.height) + 4; c.addChild(ln)
   return c
 }
 // 竖排堆叠
 export function vstack(items, gap = 8) { const c = new PIXI.Container(); let y = 0; for (const it of items) { if (!it) continue; it.y = y; c.addChild(it); y += (it.bh || it.height) + gap } return c }
-export function hstack(items, gap = 8) { const c = new PIXI.Container(); let x = 0; for (const it of items) { if (!it) continue; it.x = x; c.addChild(it); x += (it.bw || it.width) + gap } return c }
+export function hstack(items, gap = 8) {
+  const c = new PIXI.Container(), list = items.filter(Boolean)
+  c.layout = (w = VW - 24) => {
+    let x = 0, y = 0, rh = 0, used = 0
+    for (const it of list) {
+      constrain(it, w)
+      const iw = it.bw || it.width, ih = it.bh || it.height
+      if (x && x + iw > w) { x = 0; y += rh + gap; rh = 0 }
+      it.x = x; it.y = y; x += iw + gap; used = Math.max(used, x - gap); rh = Math.max(rh, ih)
+    }
+    c.bw = used; c.bh = y + rh
+    return c
+  }
+  for (const it of list) c.addChild(it)
+  return c.layout()
+}
 export { text, sprite, rect, FONT }

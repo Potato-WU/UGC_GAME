@@ -117,7 +117,7 @@ export function createWorld(app, { VW, VH, hooks }) {
       const need = C.STEWARD.has(p.key) && !p.stewardId
       // 别人的版图（坞堡）用它自己的建筑名，不显示缺管事
       const n = pill(p.name ? p.name : `${bName(p.key)} ${p.level} 级`, { size: 10 }); if (need && !p.name) { const dot = new PIXI.Graphics().beginFill(0xd23a2a).drawCircle(0, 0, 4).endFill(); dot.x = n.width - 2; dot.y = 2; n.addChild(dot) }
-      add(cx, cy - tall + 18, n, C.VIRTUAL.has(p.zone) ? () => hooks.onPlot?.(p) : null)
+      add(cx, cy - tall + 18, n, p.name ? null : () => hooks.onPlot?.(p))   // 名牌也能点（全链路试玩：点名牌没反应）
     }
     for (const w of L.wards || []) {
       if (w.fabricOnly) continue

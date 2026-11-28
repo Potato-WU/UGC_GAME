@@ -11,7 +11,17 @@ const TER = { p: '平原', h: '丘陵', m: '山地', b: '渡口', r: '大路', g
 const KIND = { siege: '守城', normal: '征战', intercept: '截击' }
 
 export function resumeBattle(b) { if (b.stage === 'prep') return openBattle2(b); return replay(b, 0) }
-export function openBattle2(b) {
+export function openBattle2(b, manual = false) {
+  // 郡兵来攻：先给一键「照预案守城」，想自己布阵再进三营布阵（全链路试玩：旧版布阵太绕）
+  if (b.kind === 'siege' && !manual) {
+    const { VW } = view(), men = (b.foe.camps || []).reduce((a, c) => a + (c.men || 0), 0), mine = (b.me.camps || []).reduce((a, c) => a + (c.men || 0), 0)
+    const tacN = (store.get('army')?.tactics || []).find(t => t.key === b.advice.tactic)?.name || '军师的战术'
+    return card({ kind: '郡兵来攻', title: `${b.foe.name}到了城下`, vertical: true, extra: [para(`敌约 ${nf(Math.round(men / 50) * 50)} 人，我守城 ${nf(mine)} 人。
+守城预案里三营已经编好：${b.me.camps.map(c => `${POS[c.pos]}${UNIT_NAME[c.unit] || ''}`).join('、')}。
+${b.advice.text}`, VW - 64, { size: 13, lh: 20 })],
+      buttons: [btn(`照预案守城（${tacN}）`, async () => { const env = await run(send('battle.prep', { battleId: b.id, formation: b.me.formation || 'square', tactic: b.advice.tactic })); if (!env) return; closeLayer(); replay(env.data.battle || store.get('battle') || store.get('lastBattle'), 0) }, { main: true, h: 42, w: VW - 64 }),
+        btn('我自己布阵', () => { closeLayer(); openBattle2(b, true) }, { h: 36, w: VW - 64 })] })
+  }
   const { VW, VH } = view(), A = store.get('army')
   const M = modal({ w: VW, h: VH, dim: .92 }); M.panel.y = 0; M.panel.removeChildren()
   M.panel.addChild(rect(VW, VH, 0x1c120c)); M.panel.addChild(sprite('assets/ui2/bg_drill.webp', { w: VW, ax: 0, ay: 0, alpha: .22 }))
@@ -99,7 +109,7 @@ function replay(b, from) {
     if (e.kills != null) say(`${who === 'me' ? '我' : '敌'}${POS[e.pos]}${UNIT_NAME[e.unit] || ''} → ${who === 'me' ? '敌' : '我'}${POS[e.tgt]}，杀伤 ${nf(e.kills)}${tag}`, who === 'me' ? (e.counter > 0 ? 0x9ad07a : 0xf3e3bd) : (e.counter > 0 ? 0xff9a7a : 0xe8c8a8))
     else if (e.notes?.length) say(e.notes.join('、'))
   }
-  const tick = () => { if (M.panel.destroyed) return PIXI.Ticker.shared.remove(tick); const now = performance.now(); if (skipping) { while (idx < q.length) step(); return } if (now - t0 > 420) { t0 = now; step() } }
+  const tick = () => { if (M.panel.destroyed) return PIXI.Ticker.shared.remove(tick); const now = performance.now(); if (skipping) { while (!done && idx <= q.length) step(); return }   /* 多走一步才会调到 finish（原来点「跳过」后卡在最后一回合） */ if (now - t0 > 420) { t0 = now; step() } }
   PIXI.Ticker.shared.add(tick)
   const skip = btn('跳过', () => { skipping = true }, { h: 36, w: 90 }); skip.x = VW - 106; skip.y = 22; M.panel.addChild(skip)
   let done = false

@@ -4,26 +4,33 @@ import { send, config } from '../../../src/api/index.js'
 import { inputText } from '../plat.js'
 import { C, btn, full, closeLayer, toast, run, tappable, view, paper, scroller } from './kit.js'
 import { drawCountyMap, view as mapView, project } from './countymap.js'
+import { coverImage, fitText } from './layout.js'
 
 export function openOpening(onDone) {
   const { VW, VH } = view(), O = config()?.origins || []
-  const L = full(); const bg = sprite('assets/ui2/bg_hall.webp', { w: VW, ax: 0, ay: 0, alpha: .35 }); L.addChild(bg)
+  const L = full(); L.addChild(coverImage('assets/ui2/bg_hall.webp', VW, VH, { alpha: .35 }))
+  const sc = scroller(VW, VH); L.addChild(sc); const content = sc.inner
   const lines = ['光和六年冬，天下大疫，盗贼并起。', '钜鹿张角自称「大贤良师」，以符水治病，十余年间徒众数十万。', '「苍天已死，黄天当立，岁在甲子，天下大吉。」']
   let y = 60
-  for (const s of lines) { const t = text(s, { size: 15, color: 0xf3e3bd, wrap: VW - 48, lh: 24 }); t.x = 24; t.y = y; L.addChild(t); y += t.height + 8 }
-  const h3 = text('出身牌', { size: 20, color: 0xe3ad2e, bold: true }); h3.x = 24; h3.y = y + 10; L.addChild(h3)
-  const sub = text('开局随机发一张出身牌。比赛版只开放「太平道起事」，其余五张写明设计意图。', { size: 12, color: 0xd9c08a, wrap: VW - 48 }); sub.x = 24; sub.y = y + 40; L.addChild(sub)
+  for (const s of lines) { const t = text(s, { size: 15, color: 0xf3e3bd, wrap: VW - 48, lh: 24 }); t.x = 24; t.y = y; content.addChild(t); y += t.height + 8 }
+  const h3 = text('出身牌', { size: 20, color: 0xe3ad2e, bold: true }); h3.x = 24; h3.y = y + 10; content.addChild(h3)
+  const sub = text('开局随机发一张出身牌。比赛版只开放「太平道起事」，其余五张写明设计意图。', { size: 12, color: 0xd9c08a, wrap: VW - 48 }); sub.x = 24; sub.y = h3.y + h3.height + 8; content.addChild(sub)
   // 六张牌，3 × 2
-  const cw = (VW - 48 - 16) / 3, ch = cw * 1.42, gy = y + 80
+  const cw = (VW - 48 - 16) / 3, ch = Math.round(cw * 1.5), gy = sub.y + sub.height + 12, footerH = 48
   O.forEach((o, n) => {
     const c = new PIXI.Container(); c.x = 24 + (n % 3) * (cw + 8); c.y = gy + Math.floor(n / 3) * (ch + 10)
     c.addChild(rect(cw, ch, o.playable ? 0x6a1a10 : 0x2a1a10, { r: 6, line: [o.playable ? 2 : 1, o.playable ? 0xe3ad2e : 0x6a5a40] }))
-    const im = sprite(`assets/ui2/origin_${o.art}.webp`, { w: cw - 8, ax: .5, ay: 0, alpha: o.playable ? 1 : .45 }); im.x = cw / 2; im.y = 4; c.addChild(im)
-    const t = text(o.name, { size: 13, color: o.playable ? 0xfff1d0 : 0x9a8a6a, bold: true }); t.x = (cw - t.width) / 2; t.y = ch - 40; c.addChild(t)
-    const tag = text(o.playable ? '本局翻到' : '本服未开放', { size: 10, color: o.playable ? 0xe3ad2e : 0x7a6a50 }); tag.x = (cw - tag.width) / 2; tag.y = ch - 20; c.addChild(tag)
-    tappable(c, () => o.playable ? null : toast(o.text)); L.addChild(c)
+    const im = coverImage(`assets/ui2/origin_${o.art}.webp`, cw - 8, ch - footerH - 4, { alpha: o.playable ? 1 : .5, r: 3 }); im.x = 4; im.y = 4; c.addChild(im)
+    const strip = rect(cw - 8, footerH - 4, 0x24150d); strip.x = 4; strip.y = ch - footerH; c.addChild(strip)
+    const t = fitText(text(o.name, { size: 13, color: o.playable ? 0xfff1d0 : 0xd9c8a6, bold: true }), cw - 18); t.x = (cw - t.width) / 2; t.y = ch - footerH + 5; c.addChild(t)
+    const tag = fitText(text(o.playable ? '本局翻到' : '本服未开放', { size: 10, color: o.playable ? 0xe3ad2e : 0xb5a482 }), cw - 18); tag.x = (cw - tag.width) / 2; tag.y = ch - 8 - tag.height; c.addChild(tag)
+    c.addChild(new PIXI.Graphics().lineStyle(o.playable ? 2 : 1, o.playable ? 0xe3ad2e : 0x8a6a3a).drawRoundedRect(1, 1, cw - 2, ch - 2, 6))
+    tappable(c, () => o.playable ? null : toast(o.text)); content.addChild(c)
   })
-  const go = btn('下一步：选地方', () => { closeLayer(); openSitePick(onDone) }, { main: true, w: 220, h: 46, size: 17 }); go.x = (VW - go.bw) / 2; go.y = Math.min(VH - 80, gy + 2 * (ch + 10) + 20); L.addChild(go)
+  const go = btn('下一步：选地方', () => { closeLayer(); openSitePick(onDone) }, { main: true, w: 220, h: 46, size: 17 }); go.x = (VW - go.bw) / 2; go.y = gy + 2 * ch + 10 + 20; content.addChild(go)
+  // 评委速览：直接从 ② 开局，十分钟看完升帐、事件场面、攻坞、史书（全链路试玩：正常节奏评委看不到核心玩法）
+  const judge = btn('评委速览（10 分钟）', async () => { if (await run(send('auth.login', { name: '评委', origin: 'taiping', site: 'xialu' })) && await run(send('demo.judge', {}))) { closeLayer(); onDone?.() } }, { w: 220, h: 40, size: 14 }); judge.x = (VW - judge.bw) / 2; judge.y = go.y + go.bh + 10; content.addChild(judge)
+  const end = rect(1, 24, 0, { alpha: 0 }); end.y = judge.y + judge.bh; content.addChild(end)
 }
 
 export function openSitePick(onDone) {
@@ -45,9 +52,9 @@ export function openSitePick(onDone) {
     for (const p of pins) { const on = p._k === k; p._dot.clear().beginFill(on ? 0xb0281c : 0xe3ad2e).lineStyle(2, 0x5b1a0c).drawCircle(0, 0, on ? 9 : 7).endFill() }
     card.removeChildren(); card.addChild(paper(VW - 40, cardH, { r: 6 }))
     const sc = scroller(VW - 64, cardH - 16); sc.x = 12; sc.y = 8; card.addChild(sc)
-    const t1 = text(s.name, { size: 18, color: C.ink, bold: true }), t2 = text(s.near, { size: 11, color: C.dim }), t3 = text('★'.repeat(s.star) + '☆'.repeat(3 - s.star), { size: 13, color: C.red2 })
-    t2.x = t1.width + 8; t2.y = 6; t3.x = VW - 64 - t3.width; t3.y = 3; sc.inner.addChild(t1, t2, t3)
-    let yy = 30; const para = (s2, color = C.ink) => { const t = text(s2, { size: 13, color, wrap: VW - 70, lh: 20 }); t.y = yy; sc.inner.addChild(t); yy += t.height + 4 }
+    const t3 = text('★'.repeat(s.star) + '☆'.repeat(3 - s.star), { size: 13, color: C.red2 }), t1 = fitText(text(s.name, { size: 18, color: C.ink, bold: true }), sc.vw - t3.width - 12), t2 = text(s.near, { size: 11, color: C.dim, wrap: sc.vw })
+    t2.y = Math.max(t1.height, t3.height) + 6; t3.x = sc.vw - t3.width; t3.y = (t1.height - t3.height) / 2; sc.inner.addChild(t1, t2, t3)
+    let yy = t2.y + t2.height + 8; const para = (s2, color = C.ink) => { const t = text(s2, { size: 13, color, wrap: sc.vw, lh: 20 }); t.y = yy; sc.inner.addChild(t); yy += t.height + 6 }
     para(s.blurb); for (const p of s.pros) para('▲ ' + p, C.good); for (const p of s.cons) para('▼ ' + p, C.bad)
   }
   pick(cur)

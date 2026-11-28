@@ -6,7 +6,7 @@ let impl = http
 export async function init() {
   if (globalThis.__LS_MOCK__) impl = await import(/* 本地演示专用，不进仓库 */ '../../local/mock/index.js')
 }
-const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2))
+const uuid = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2))
 const inflight = new Map()          // 同一操作重复点击不重复发
 let cfg = null
 export const config = () => cfg

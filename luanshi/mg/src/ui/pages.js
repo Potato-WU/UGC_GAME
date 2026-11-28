@@ -12,6 +12,7 @@ import { renderSituation } from './situation.js'
 import { drawCountyMap, view as mapView, project, drawHex, hexCenter } from './countymap.js'
 import { renderTent } from './tent.js'
 import { renderChronicle } from './chronicle.js'
+import { coverImage, fitText } from './layout.js'
 const cfg = () => config()
 const resName = k => cfg()?.resNames?.[k] || k
 const st = { 人才: { tab: '全部', sel: null, pane: '才干' }, 军队: { tab: '编队', i: 0 }, 天下: { tab: '郡图', pin: null, zoom: 'near' }, 军情: { tab: '事件' }, 名册: { tab: '人物' }, 军帐: { tab: '升帐' } }
@@ -24,7 +25,7 @@ export function renderPage(host, name, area, onNav) {
   host.removeChildren(); const { x, y, w, h } = area
   const bgName = { 名册: 'bg_hall', 军帐: 'bg_tent', 郡图: 'tex_plank', 史书: 'tex_lacquer' }[name] || 'tex_plank'
   const blk = host.addChild(rect(w, h + 60, 0x1c120c)); blk.y = y - 60; blk.eventMode = 'static'   // 吃掉点击，免得点穿到底下的城池
-  const bg = sprite(`assets/ui2/${bgName}.webp`, { w, ax: 0, ay: 0, alpha: name === '史书' ? .25 : .45 }); bg.y = y; host.addChild(bg)
+  const bg = coverImage(`assets/ui2/${bgName}.webp`, w, h, { alpha: name === '史书' ? .25 : .45 }); bg.x = x; bg.y = y; host.addChild(bg)
   box = new PIXI.Container(); box.x = x; box.y = y; host.addChild(box)
   frame = { w, h, onNav }
   VIEWS[name]?.()
@@ -59,11 +60,11 @@ VIEWS.人才 = () => {
   const s = st.人才, T = store.get('talent'), P = store.get('player'), { w, h } = frame
   if (s.sel != null) { const t = roster().find(x => x.id === s.sel); if (t) return talentDetail(t); s.sel = null }
   const list = roster().filter(FILTER[s.tab]), lack = lacking()
-  add(text(`人才 ${roster().length}/${P.caps.roster}`, { size: 18, color: 0xf6e3b4, bold: true }), 12, 6)
+  const title = add(text(`人才 ${roster().length}/${P.caps.roster}`, { size: 18, color: 0xf6e3b4, bold: true }), 12, 6)
   const hasK = k => store.get('stronghold').plots.some(x => x.key === k && x.state === 'built'), where = hasK('jiufang') ? '酒坊' : hasK('keshe') ? '客舍' : P.phase === 'accum' ? '道堂' : '渠帅府'
-  const hintR = text(`招人：去城里的${where}${T.candidates.length || T.rumors.length ? ' · 有人来投 ●' : ''}`, { size: 12, color: T.candidates.length ? 0xffd27a : 0xd9c08a, bold: true }); add(hintR, w - 12 - hintR.width, 10)
-  let y = 44
-  if (lack) { const strip = new PIXI.Container(); strip.addChild(rect(w - 24, 30, 0x8a2a1a, { r: 4 })); const t = text(`${lack} 座建筑缺管事 › 去据点点红点的建筑`, { size: 13, color: 0xfff1d0, bold: true }); t.x = 10; t.y = 6; strip.addChild(t); tappable(strip, () => { frame.onNav('城池'); toast('名牌带红点的建筑缺管事，点它安排') }); add(strip, 12, y); y += 38 }
+  const hintR = text(`招人：去城里的${where}${T.candidates.length || T.rumors.length ? ' · 有人来投 ●' : ''}`, { size: 12, color: T.candidates.length ? 0xffd27a : 0xd9c08a, bold: true, wrap: w - 24 }); add(hintR, 12, title.y + title.height + 6)
+  let y = hintR.y + hintR.height + 12
+  if (lack) { const strip = new PIXI.Container(); const t = text(`${lack} 座建筑缺管事 › 去据点点红点的建筑`, { size: 13, color: 0xfff1d0, bold: true, wrap: w - 48 }); t.x = 12; t.y = 8; const sh = t.height + 16; strip.addChild(rect(w - 24, sh, 0x8a2a1a, { r: 4 }), t); tappable(strip, () => { frame.onNav('城池'); toast('名牌带红点的建筑缺管事，点它安排') }); add(strip, 12, y); y += sh + 8 }
   add(tabsBar(['全部', '在岗', '空闲', '外派'], s.tab, t => { s.tab = t; reRender() }, { w: w - 24 }), 12, y); y += 42
   const sc = add(scroller(w - 24, h - y - 40), 12, y), cw = (w - 24 - 16) / 3
   sc.inner.addChild(flow(list.map(t => talentCard(t, cw, () => { s.sel = t.id; s.pane = '才干'; reRender() })), w - 24, 8))
@@ -116,20 +117,20 @@ VIEWS.军队 = () => {
   const tr = A.troops[s.i], L = tr.leadId && roster().find(t => t.id === tr.leadId), D = tr.viceId && roster().find(t => t.id === tr.viceId), accum = P.phase === 'accum'
   // 标题：部队切换
   add(btn('‹', () => { s.i = (s.i + A.troops.length - 1) % A.troops.length; reRender() }, { h: 34, w: 44 }), 12, 4)
-  const tt = add(text(`${tr.name} · ${tr.org}`, { size: 18, color: 0xf6e3b4, bold: true }), 0, 10); tt.x = w / 2 - tt.width / 2
+  const tt = add(fitText(text(`${tr.name} · ${tr.org}`, { size: 18, color: 0xf6e3b4, bold: true }), w - 136), 0, 10); tt.x = w / 2 - tt.width / 2
   add(btn('›', () => { s.i = (s.i + 1) % A.troops.length; reRender() }, { h: 34, w: 44 }), w - 56, 4)
   // 顶部汇总：兵种色条、平均军纪、每旬粮耗（大纲第十三节）
   const all = A.troops.reduce((m, t) => { for (const [k, v] of Object.entries(t.units)) m[k] = (m[k] || 0) + v; return m }, {}), tot = Object.values(all).reduce((a, b) => a + b, 0) || 1
   const COL = [0xb0a080, 0xb0281c, 0x3a6a9a, 0x3a8a3a, 0x7a3a9a, 0x5a5a5a, 0xe3ad2e]
   const sumBar = new PIXI.Container(); let sx = 0; cfg().units.forEach((u, n) => { const v = all[u.key] || 0; if (!v) return; const bw = (w - 24) * v / tot; sumBar.addChild(rect(bw, 10, COL[n % COL.length])).x = sx; sx += bw })
   add(sumBar, 12, 44)
-  add(text(`全军 ${nf(tot === 1 ? 0 : tot)} 人 · 平均军纪 ${Math.round(A.troops.reduce((a, t) => a + (t.morale || 0), 0) / A.troops.length)} · 每旬粮耗 ${nf(A.troops.reduce((a, t) => a + (t.grain || 0), 0))}`, { size: 11, color: 0xd9c08a }), 12, 58)
+  add(fitText(text(`全军 ${nf(tot === 1 ? 0 : tot)} 人 · 平均军纪 ${Math.round(A.troops.reduce((a, t) => a + (t.morale || 0), 0) / A.troops.length)} · 每旬粮耗 ${nf(A.troops.reduce((a, t) => a + (t.grain || 0), 0))}`, { size: 11, color: 0xd9c08a }), w - 24), 12, 58)
   // 主将副将
   const slot = (t, label, which) => { const c = hstack([medal(t, 50), para(`${label}\n${t ? t.name : '空 ×' + (which === 'lead' ? '0.85' : '0.9')}`, 90, { size: 12, color: t ? 0xf3e3bd : 0xffb38a, bold: true })], 6); return tappable(c, () => pickTalent(which === 'lead' ? '选主将' : '选副将', async t2 => { const q = (await quote('army.quote', { troopId: tr.id, [which === 'lead' ? 'leadId' : 'viceId']: t2.id })).data; if (await run(send('talent.assign', { talentId: t2.id, post: 'officer', ref: `${tr.id}:${which}` }), `${t2.name} 任${label}，战力 ${nf(q?.power)}`)) reRender() }, t2 => t2.post !== 'away' && t2.id !== tr.leadId && t2.id !== tr.viceId)) }
   add(slot(L, '主将', 'lead'), 12, 78); add(slot(D, '副将', 'vice'), 166, 78)
   add(para(`${tr.state === 'away' ? '出征' : '驻守'}\n军纪 ${tr.morale}`, 70, { size: 12, color: 0xf3e3bd, bold: true }), w - 80, 82)
   s.tab = '编队'
-  const pw = w - 24, sc = add(scroller(pw, h - 196), 12, 136), A2 = (n, gap = 8) => { n.y = sc._y || 0; sc.inner.addChild(n); sc._y = n.y + (n.bh || n.height) + gap }
+  const pw = w - 24, sc = add(scroller(pw, h - 226), 12, 136), A2 = (n, gap = 8) => { n.y = sc._y || 0; sc.inner.addChild(n); sc._y = n.y + (n.bh || n.height) + gap }
   if (s.tab === '编队') {
     // 兵牌（R-24-05）：一队 50 人，攻坞时按队放兵；这里看每个兵种有几队、各管什么
     const SPR = { daozhong: 1, lishi: 1, daodun: 2, jiashi: 2, maoji: 3, qi: 3, gong: 4, nu: 4 }, CAP = { daozhong: 4, daodun: 3, maoji: 2, gong: 3 }
@@ -137,12 +138,16 @@ VIEWS.军队 = () => {
     const pool = Object.entries(tr.units).filter(([, v]) => v > 0)
     if (!pool.length) A2(para('这支部队还没有兵。去校场征兵。', pw, { color: 0xd9c08a }))
     for (const [k, v] of pool) {
-      const c = new PIXI.Container(), bh = 92; c.addChild(paper(pw, bh, { r: 8 }))
-      const im = sprite(`assets/units/unit_${SPR[k] || 1}.webp`, { h: 80, ax: .5, ay: 1 }); im.x = 40; im.y = bh - 6; c.addChild(im)
-      const nm = text(`${cfg().units.find(u => u.key === k)?.name || k}  ${nf(v)} 人`, { size: 15, color: C.ink, bold: true }); nm.x = 84; nm.y = 8; c.addChild(nm)
+      const c = new PIXI.Container()
+      const nm = text(`${cfg().units.find(u => u.key === k)?.name || k}  ${nf(v)} 人`, { size: 15, color: C.ink, bold: true, wrap: pw - 100 }); nm.x = 84; nm.y = 10
+      const flagY = nm.y + nm.height + 6
       const sq = Math.floor(v / 50), out = CAP[k] ? Math.min(CAP[k], sq) : 0
-      for (let n = 0; n < Math.min(sq, 12); n++) { const f = new PIXI.Graphics(); f.beginFill(n < out ? 0xb3261b : 0x9a8a70).drawRect(0, 0, 12, 16).endFill().beginFill(0x3a2414).drawRect(-2, 0, 2, 22).endFill(); f.x = 86 + n * 18; f.y = 34; c.addChild(f) }
-      const t2 = para(`${sq} 队${CAP[k] ? `，攻坞能出 ${out} 队（红旗）` : '（第一幕攻坞不出）'} · ${ROLE[k] || ''}`, pw - 96, { size: 11, color: C.dim }); t2.x = 84; t2.y = 60; c.addChild(t2)
+      const t2 = para(`${sq} 队${CAP[k] ? `，攻坞能出 ${out} 队（红旗）` : '（第一幕攻坞不出）'} · ${ROLE[k] || ''}`, pw - 100, { size: 11, color: C.dim }); t2.x = 84; t2.y = flagY + 28
+      const bh = Math.max(100, t2.y + t2.height + 12); c.addChild(paper(pw, bh, { r: 8 }))
+      const im = sprite(`assets/units/unit_${SPR[k] || 1}.webp`, { h: 80, ax: .5, ay: 1 }); im.x = 40; im.y = bh - 6; c.addChild(im)
+      c.addChild(nm)
+      for (let n = 0; n < Math.min(sq, 12); n++) { const f = new PIXI.Graphics(); f.beginFill(n < out ? 0xb3261b : 0x9a8a70).drawRect(0, 0, 12, 16).endFill().beginFill(0x3a2414).drawRect(-2, 0, 2, 22).endFill(); f.x = 86 + n * 18; f.y = flagY; c.addChild(f) }
+      c.addChild(t2)
       c.bh = bh; A2(c)
     }
     const LV = tr.lineupView
@@ -160,8 +165,8 @@ VIEWS.军队 = () => {
   if (s.tab === '军械') { A2(flow(['weapon', 'bow', 'crossbow', 'armor', 'iron'].map(k => para(`${resName(k)}  ${nf(A.stock[k])}`, (pw - 20) / 2, { size: 15, color: 0xf3e3bd, bold: true })), pw, 8)); A2(para('兵器、弓由铁匠铺和军械坊产出；弩、甲要铁匠铺高等级。换装每 100 人耗 100 件。', pw, { size: 12, color: 0xd9c08a })) }
   if (s.tab === '精锐') { A2(section(pw, '黄巾力士', [para(`太平道坛 5 级、道心 70 以上可从道众训练。道心 ${Math.round(P.stats.daoXin)} / 70`, pw - 20, { size: 12 })])); A2(section(pw, '甲士', [para('只能由老兵（刀盾、矛戟）换装；要武库与校场 7 级。', pw - 20, { size: 12 })])) }
   const bNew = btn(A.troops.length < A.troopCap ? `新建部队 ${A.troops.length}/${A.troopCap}` : `部队 ${A.troops.length}/${A.troopCap}`, async () => { const env = await run(send('army.formation', { name: ['前部', '后部', '左营', '右营'][A.troops.length - 1] || '新军' }), '新建部队'); if (env) { s.i = store.get('army').troops.length - 1; reRender() } }, { h: 40, dis: A.troops.length >= A.troopCap })
-  add(bNew, 12, h - 48)
-  const go = text(accum ? '暗中编伍：去城里的藏兵窖、道坛' : '征兵、操练、换装：去城里的校场、武库', { size: 12, color: 0xd9c08a, bold: true }); add(go, w - 12 - go.width, h - 36)
+  add(bNew, 12, h - 82)
+  const go = text(accum ? '暗中编伍：去城里的藏兵窖、道坛' : '征兵、操练、换装：去城里的校场、武库', { size: 12, color: 0xd9c08a, bold: true, wrap: w - 24 }); add(go, 12, h - 34)
 }
 
 // ===================== 天下 =====================
@@ -177,6 +182,7 @@ VIEWS.天下 = () => {
   if (s.tab === '郡图') {
     const size = Math.min(w - 24, h - top - 160), V = s.zoom === 'all' ? mapView(1, [50, 50]) : mapView(3.2, [home.x, home.y - 4])
     const mapBox = add(new PIXI.Container(), (w - size) / 2, top)
+    const mapMask = rect(size, size, 0xffffff); mapBox.addChild(mapMask); mapBox.mask = mapMask
     const cm = cfg().countyMap; if (cm) mapBox.addChild(drawCountyMap(cm, V, size))
     const fsLv = Math.max(0, ...store.get('stronghold').plots.filter(p => p.key === 'fengsui').map(p => p.level))
     if (cm?.hex) { const hm = new PIXI.Graphics().beginFill(0xffffff).drawRect(0, 0, size, size).endFill(); const hg = drawHex(cm.hex, V, size, { c: [home.x, home.y], r: 9 + fsLv * 1.5 }); hg.mask = hm; mapBox.addChild(hm, hg) }
@@ -202,6 +208,7 @@ VIEWS.天下 = () => {
       tappable(pin, () => { s.pin = x.id; reRender() }); mapBox.addChild(pin) }
     const zb = btn(s.zoom === 'all' ? '看近郊' : '看全郡', () => { s.zoom = s.zoom === 'all' ? 'near' : 'all'; reRender() }, { h: 30, size: 12 }); add(zb, (w - size) / 2 + 6, top + size - 36)
     add(para(`${s.zoom === 'all' ? '南阳郡北部—颍川郡 · 东西约二百一十公里' : '近郊 · 东西约六十公里'} · 草寇都在山里、卡在县与县之间的路上`, w - 24, { size: 11, color: 0xd9c08a }), 12, top + size + 6)
+    if (W.faction && !P.flags?.changshe) { const bc = btn('④ 长社之围：赴援长社', goChangshe, { main: true, h: 34, cost: 2 }); add(bc, (w - bc.bw) / 2, top + size - 44) }   // 长社在郡图画面外，新玩家找不到（全链路试玩）
     if (!s.pin) awayStrip(w, top + size + 26)   // 放在地图下面，不压图
     const p = s.pin && W.sites.find(x => x.id === s.pin)
     if (p) {
@@ -210,7 +217,7 @@ VIEWS.天下 = () => {
         if (a === 'visit') { if (await run(send('demo.visit', { target: 'fan' }))) { st.天下.pin = null; frame.onNav('城池'); toast('樊家坞 · 点郡图回到自己的城') } return }   // 演示：看坞堡版图（战斗设计第八节）
         if (a === 'scout') { const env = await run(send('map.scout', { siteId: p.id })); if (env) { toast(`斥候回报：约 ${nf(env.data.power.mid)}，准确度 ${env.data.power.accuracy}%`); reRender() } return }
         if (a === 'attack' && p.kind === 'wubao') return pickRoute(p)
-        if (a === 'campaign') { (async () => { const env = await run(send('siege.start', { siteId: p.id, route: 'changshe' })); if (env) { st.天下.pin = null; globalThis.__enterSiege?.() } })(); return }   // 长社之围：在长社城下真打
+        if (a === 'campaign') return goChangshe()   // 长社之围：在长社城下真打
         sortie(p, a) }, { h: 34, main: a !== 'scout' && a !== 'visit', cost: a === 'scout' ? 1 : a === 'visit' ? 0 : 2 })), 8)])
       add(info, 12, h - info.bh - 6)
     }
@@ -218,7 +225,7 @@ VIEWS.天下 = () => {
   if (s.tab === '阵营') {
     const F = W.faction
     const RI = P.rankInfo, nodes = [para(`${P.flags?.campGov ? '官府 · 县尉佐吏' : '黄巾 · ' + P.rank}\n位阶按信众：1000 渠帅、3000 小方、7000 大方。但郡里每级有名额，信众够了还得排得进去。`, w - 44, { size: 13 }), ...(RI ? RI.tiers.map(t => para(`${t.title}（${t.quota} 个名额，信众 ${nf(t.need)}）：${t.holders.join('、') || '空缺'}`, w - 44, { size: 12, color: t.holders.some(h => h.endsWith('（你）')) ? 0xa32b1f : C.ink })) : []), ...(RI?.blocked ? [para('你的信众够渠帅了，但名额被别人占着：要么多拉信众挤上去，要么等他们出事。', w - 44, { size: 12, color: C.red2 })] : [])]
-    if (F) nodes.push(para(F.campaign, w - 44, { size: 15, bold: true }), vsBar(w - 44, F.us, F.them, `黄巾 ${nf(F.us)}`, `官军 ${nf(F.them)}`), para(`你已出兵战力 ${nf(F.mine)} · 第 ${F.endsAtXun} 旬结算`, w - 44, { size: 12 }), btn('出兵长社', () => sortie(W.sites.find(x => x.id === 'changshe'), 'campaign'), { main: true, cost: 2, h: 38 }))
+    if (F) nodes.push(para(F.campaign, w - 44, { size: 15, bold: true }), vsBar(w - 44, F.us, F.them, `黄巾 ${nf(F.us)}`, `官军 ${nf(F.them)}`), para(`你已出兵战力 ${nf(F.mine)} · 第 ${F.endsAtXun} 旬结算`, w - 44, { size: 12 }), btn('赴援长社', goChangshe, { main: true, cost: 2, h: 38, dis: !!P.flags?.changshe }))
     else nodes.push(para('④ 长社之围开始后，这里显示全服黄巾与官军的兵力对比。', w - 44, { size: 12, color: C.dim }))
     if (P.phase === 'accum') { const MO = P.mole, cl = MO?.clues || []
       nodes.unshift(para(`风声 ${Math.round(P.stats.pressure)}。${cl.length ? '最近的风声：\n' + cl.slice(-3).map(c => '· ' + c).join('\n') : P.moleDone === 'caught' ? '告密的线已经断了。' : P.moleDone === 'reported' ? '已经有弟子告发过你了。' : '暂时没听到什么。'}`, w - 44, { size: 12, color: cl.length ? C.red2 : C.ink }),
@@ -252,8 +259,19 @@ function awayStrip(w, y) {
 }
 // 攻坞：先选从哪条路过去（战斗设计第八节第 5 小节）。路线决定布兵区和坞里有没有警觉
 const ROUTE_TXT = [['road', '大路（东）', '快，正对坞门，冲车能推；一定被土丘哨看见：墙上满员，骑从会绕到背后'], ['forest', '林中小路（北）', '不易被发现，墙上只有一半人；隔着水壕过不去，要绕到东门'], ['ford', '涉水（西）', '过浅滩打后门、马厩，出其不意；过水又慢又挨射，冲车推不过去']]
-globalThis.__pickRoute = site => pickRoute(site)   // 会议厅帐中记直接出兵用
-function pickRoute(site) {
+globalThis.__pickRoute = site => pickRoute(site)
+// 兵太少时军师劝阻（全链路试玩：带一两队兵去攻坞只会白送）；仍可执意出兵
+function fewMen(go, name) {
+  const A = store.get('army'), tr = A?.troops?.find(t => t.state === 'idle') || A?.troops?.[0], men = tr ? Object.values(tr.units || {}).reduce((a, b) => a + (+b || 0), 0) : 0
+  if (men >= 300) return go()
+  const who = (store.get('talent')?.roster || []).find(t => t.post === 'advisor')?.name || '军师'
+  card({ kind: '军师劝阻', title: `${who}拦住了你`, body: `本部能上阵的只有 ${men} 人${men < 50 ? '，凑不满一队' : `，不到 ${Math.ceil(300 / 50)} 队`}。${name}墙高人多，这点人去了只是白送。
+先在校场练兵、征兵，凑够三百人再去不迟。`, vertical: true,
+    buttons: [btn('听军师的，先练兵', closeLayer, { main: true, h: 38 }), btn('执意出兵', () => { closeLayer(); go() }, { h: 36 })] })
+}
+async function goChangshe() { fewMen(async () => { const env = await run(send('siege.start', { siteId: 'changshe', route: 'changshe' })); if (env) { st.天下.pin = null; globalThis.__enterSiege?.() } }, '长社城') }   // 会议厅帐中记直接出兵用
+function pickRoute(site) { fewMen(() => pickRoute0(site), site.name) }
+function pickRoute0(site) {
   card({ kind: '出兵', title: `攻${site.name}：走哪条路？`, body: ROUTE_TXT.map(([, n, t]) => `${n}：${t}。`).join('\n') + '\n路线定了就改不了。政令 −2。', vertical: true,
     buttons: [...ROUTE_TXT.map(([k, n]) => btn(`走${n}`, async () => { closeLayer(); const env = await run(send('siege.start', { siteId: site.id, route: k })); if (env) { st.天下.pin = null; globalThis.__enterSiege?.() } }, { w: view().VW - 64, h: 40, size: 13, main: k === 'road' })), btn('再想想', closeLayer, { h: 36 })] })
 }
