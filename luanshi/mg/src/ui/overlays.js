@@ -82,8 +82,14 @@ export function talentSheet(c, isCand) {
 
 // ===================== 换装 / 练兵 =====================
 export async function openRefit(to = 'daodun', count0 = null) {
-  const A = store.get('army'), U = cfg().units, tr = A.troops[0], u = U.find(x => x.key === to), { VW, VH } = view()
-  const from = u.from?.find(f => (tr.units[f] || 0) > 0) || u.from?.[0] || 'daozhong', have = tr.units[from] || 0, max = Math.min(have, A.slotCap)
+  const A = store.get('army'), P = store.get('player'), U = cfg().units, tr = A.troops[0], u = U.find(x => x.key === to), { VW, VH } = view()
+  const from = u.from?.find(f => (tr.units[f] || 0) > 0) || u.from?.[0] || 'daozhong', have = tr.units[from] || 0
+  let max = Math.min(have, A.slotCap)
+  for (const [k, per100] of Object.entries(u.cost || {})) {
+    if (!per100) continue
+    const avail = (k in (A.stock || {})) ? (A.stock[k] || 0) : (P.res[k] || 0)
+    max = Math.min(max, Math.floor(avail * 100 / per100))
+  }
   let count = count0 ?? (max - max % 10)
   const S = sheet('换装 · 练兵', { h: Math.round(VH * .7), right: text(`令 ${n1(store.get('player').stats.policy)}`, { size: 14, color: 0xfff1d0, bold: true }) })
   const W = VW - 24, sc = scroller(W, S.bodyH - 64); sc.x = 12; S.body.addChild(sc)
@@ -162,14 +168,20 @@ function nodeRite(n, I, then) {
 // ===================== 通知 =====================
 export function showNotice(n, more = []) {
   const ack = () => Promise.all([n, ...more].map(x => send('notice.ack', { noticeId: x.id })))
-  if (more.length) return card({ kind: '前因后果', title: `这一旬落地的 ${more.length + 1} 件事`, body: [n, ...more].map(x => `· ${x.title}：${x.text || ''}`).join(String.fromCharCode(10)), vertical: true, onClose: ack, buttons: [btn('知道了', closeLayer, { main: true, h: 38 })] })
+  if (more.length) {
+    const lines = [n, ...more].filter(x => x && (x.title || x.text)).map(x => {
+      const t = (x.title || '').trim(), b = (x.text || '').trim()
+      return `· ${t && b ? `${t}：${b}` : (t || b)}`
+    })
+    return card({ kind: '前因后果', title: `这一旬落地的 ${lines.length} 件事`, body: lines.join(String.fromCharCode(10)), vertical: true, onClose: ack, buttons: [btn('知道了', closeLayer, { main: true, h: 38 })] })
+  }
   if (n.kind === 'node') {
     const I = cfg().nodeIntro[n.nodeId]; if (!I) return ack()
     return nodeRite(n, I, () => card({ img: `assets/scenes/${I.art}.webp`, kind: '节点开场', title: n.title, body: I.lines.join('\n'), extra: [para(I.history, view().VW - 64, { size: 11, color: C.dim })], buttons: [btn('继续', closeLayer, { main: true, h: 40 })], onClose: ack }))
   }
   if (n.kind === 'offline') {
     const d = n.delta || {}
-    return card({ kind: '离线摘要', title: n.title, body: Object.entries(d).filter(([, v]) => v).map(([k, v]) => `${resName(k)} ${v > 0 ? '+' : ''}${nf(v)}`).join('\n') || '风平浪静', extra: [para('离线时产出只累积约 1.6 旬，口粮和俸禄照扣。超时的事件和到期的动向已按默认处理，详见军情 → 战报。', view().VW - 64, { size: 11, color: C.dim })], buttons: [btn('知道了', closeLayer, { main: true, h: 38 })], onClose: ack })
+    return card({ kind: '离线摘要', title: n.title, body: Object.entries(d).filter(([, v]) => v).map(([k, v]) => `${resName(k)} ${v > 0 ? '+' : ''}${nf(v)}`).join('\n') || '风平浪静', extra: [para('离线时产出只累积约 1.6 旬，口粮和俸禄照扣。超时的事件和到期的动向已按默认处理，详见军帐 → 战报。', view().VW - 64, { size: 11, color: C.dim })], buttons: [btn('知道了', closeLayer, { main: true, h: 38 })], onClose: ack })
   }
   if (n.kind === 'attacked') return card({ img: 'assets/scenes/n3.webp', kind: '军情 · 被攻击', title: n.title, body: n.text, onClose: ack, buttons: [btn('迎战', () => { closeLayer(); openBattle(store.get('battle')) }, { main: true, h: 40 })] })
   if (n.kind === 'ending') return ack().then(() => openEnding())
@@ -281,7 +293,8 @@ export function openTimeline() {
   const row = hstack([btn('推进一旬', async () => { if (await run(send('demo.clock', { xun: 1 }), '推进一旬')) { closeLayer(); openTimeline() } }, { main: true, h: 38 }), btn('推进三旬', async () => { if (await run(send('demo.clock', { mode: 'auto', untilXun: store.meta.xunIndex + 3 }), '推进三旬')) { closeLayer(); openTimeline() } }, { h: 38 }),
     btn(autoT ? '停止自动' : '自动推进', () => { if (autoT) { clearInterval(autoT); autoT = null } else autoT = setInterval(async () => { if (store.get('player')?.phase === 'ending' || store.get('battle')) { clearInterval(autoT); autoT = null; return } await send('demo.clock', { xun: 1 }) }, 4000); closeLayer(); openTimeline() }, { h: 38 })], 8)
   row.x = 12; row.y = ruler.y + 40; S.body.addChild(row)
-  const spRow = hstack([text('时间流速：', { size: 13, color: 0xf3e3bd, bold: true }), ...[[1, '1× 正常'], [10, '10× 舒适'], [60, '60× 速览']].map(([sp, lb]) => chip(lb, async () => { await run(send('demo.clock', { speed: sp }), '已切至 ' + lb) }, { size: 12 }))], 8)
+  const curSp = store.get('player')?.demoSpeed || 10
+  const spRow = hstack([text('时间流速：', { size: 13, color: 0xf3e3bd, bold: true }), ...[[1, '1× 正常'], [10, '10× 舒适'], [60, '60× 速览']].map(([sp, lb]) => chip(lb, async () => { if (await run(send('demo.clock', { speed: sp }), '已切至 ' + lb)) { closeLayer(); openTimeline() } }, { size: 12, on: curSp === sp }))], 8)
   spRow.x = 12; spRow.y = row.y + 48; S.body.addChild(spRow)
   const tip = para('快照取统一目标表中值；④ 之后可切「史实 / 改写」对比，上方可随时调速不催节奏。', W, { size: 11, color: 0xd9c08a }); tip.x = 12; tip.y = spRow.y + 40; S.body.addChild(tip)
 }

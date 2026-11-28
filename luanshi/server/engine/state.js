@@ -707,8 +707,10 @@ function finishBattle(b) {
   // 一句话复盘：为什么赢、为什么输
   const why = []
   const ctr = b.rounds.flatMap(r => r.ev).filter(e => e.side === 'me' && e.counter)
-  if (ctr.filter(e => e.counter > 0).length >= 2) why.push('我军兵种克制敌军')
-  if (ctr.filter(e => e.counter < 0).length >= 2) why.push('我军被敌方兵种克制')
+  const pos = ctr.filter(e => e.counter > 0).length, neg = ctr.filter(e => e.counter < 0).length
+  if (pos >= 2 && pos > neg) why.push('我军兵种克制敌军')
+  else if (neg >= 2 && neg > pos) why.push('我军被敌方兵种克制')
+  else if (pos >= 2 && neg >= 2) why.push('双方兵种互有克制')
   if (b.tactic === 'fire') why.push(b.wind && ['h', 'm', 'p'].includes(b.terrain) ? '火攻得手' : '火攻失算')
   if (b.choiceRight === false) why.push('临阵抉择失当')
   if (b.choiceRight === true) why.push('临阵抉择得当')
@@ -924,7 +926,7 @@ function councilAct(type, p) {
       else line = `${cl.name}：「是我失察了。」`
       cl.refuted = true
     } else { influ(tal, 10); addRes('prestige', -3); line = `${cl.name}：「${ev.title}说的和我一样，主公何必疑我？」众人侧目。` }
-    C.log.push({ q: `拿出「${ev.title}」对质${cl.name}`, a: line }); return [{ hit, line }]
+    C.log.push({ q: `拿出「${ev.witness || ev.title}」证言对质${cl.name}`, a: line }); return [{ hit, line }]
   }
   if (type === 'adopt') {
     if (!cl) return [null, R('NO', '没有这条主张')]
@@ -1278,7 +1280,7 @@ function readModel() {
   const army = { formations: FORMATIONS.map(({ atk, def, ...f }) => f), tactics: TACTICS, troops: S.army.troops.map(t => ({ ...t, ...troopPower(t), lineupView: lineupView(t) })), stock: Object.fromEntries(['weapon', 'bow', 'crossbow', 'armor', 'iron'].map(k => [k, P.res[k]])), slots: S.army.slots, slotCap: c.slotCap, slotCount: c.slots, drill: S.army.drill, drillCap: Math.floor((lvOf('campus') + 1) / 2), conscript: P.conscript, troopCap: c.troops, wounded: S.army.wounded || [] }
   return {
     player: { name: P.name, origin: P.origin, site: P.site || 'xialu', phase: P.phase, rank: rank(), res: P.res, stats: P.stats, caps: c, hidden: P.hidden, flags: P.flags, history: P.history, chronicle: P.chronicle || [], timeline: S.timeline || [], campPick: !!P.campPick, mole: S.mole?.set && !S.mole.caught && !P.flags.confessed && P.phase === 'accum' ? { clues: (S.evidence || []).filter(e => e.kind === 'mole').map(e => e.text) } : null, moleDone: S.mole?.reported ? 'reported' : S.mole?.caught ? 'caught' : null, ranks: ranks(), rankInfo: rankInfo(), prophecy: Math.min(16, Math.floor(x / 3)), conscript: P.conscript, defensePlan: P.defensePlan || 'closed', guide: P.guide, notices: P.notices, waste: P.waste,
-      actionsLeft: { fushui: 3 - P.xunUsed.fushui + (lvOf('tan') >= 10 ? 1 : 0), ritual: P.ritualNode === node.id ? 0 : 1, hire: lvOf('market') >= 3 ? 1 - P.xunUsed.hire : 0, persuade: 1 - P.xunUsed.persuade }, ending: S.ending, endingOptions: P.phase === 'ending' ? endingOptions() : null, grainXun: Math.floor(P.res.grain / Math.max(1, Math.ceil(P.res.followers / 100 * 40) + army.troops.reduce((s, t) => s + t.grain, 0))) },
+      actionsLeft: { fushui: 3 - P.xunUsed.fushui + (lvOf('tan') >= 10 ? 1 : 0), ritual: P.ritualNode === node.id ? 0 : 1, hire: lvOf('market') >= 3 ? 1 - P.xunUsed.hire : 0, persuade: 1 - P.xunUsed.persuade }, ending: S.ending, endingOptions: P.phase === 'ending' ? endingOptions() : null, demoSpeed: S.speed || 1, grainXun: Math.floor(P.res.grain / Math.max(1, Math.ceil(P.res.followers / 100 * 40) + army.troops.reduce((s, t) => s + t.grain, 0))) },
     stronghold, army,
     talent: { roster: S.talents, candidates: S.candidates, captives: S.captives, rumors: S.rumors || [], namedCap: { 乡帅: 1, 渠帅: 2, 小方: 3, 大方: 4 }[rank()] },
     events: { pending: S.events.map(({ card, scene, ...e }) => ({ ...e, scene: scene ? sceneView(scene, card.options.length) : null })), smallCount: S.events.filter(e => e.kind === 'small').length },
@@ -1478,7 +1480,13 @@ const QUOTES = { 'build.quote': buildQuote, 'army.quote': armyQuote, 'march.quot
 export function handle({ type, payload }) {
   if (!S && type !== 'auth.login' && type !== 'demo.jump') return { ok: false, reason: R('NO_PLAYER', '还没建档') }
   if (S) resolve()
-  if (type === 'demo.jump') { S = makeSnapshot(payload.key, payload.site || S?.player?.site); return envelope({ key: payload.key }) }
+  if (type === 'demo.jump') {
+    const prevName = S?.player?.name, prevSpeed = S?.speed
+    S = makeSnapshot(payload.key, payload.site || S?.player?.site)
+    if (prevName) S.player.name = prevName
+    if (prevSpeed && prevSpeed > 1) { const virtual = now(), real = Date.now(); S.realT0 = real; S.clockOffset = virtual - real; S.speed = prevSpeed }
+    return envelope({ key: payload.key })
+  }
   const need = POINTS[type]
   if (need && S.player.stats.policy < need) return envelope(null, false, R('POLICY', `政令点不够（需 ${need} 点）`))
   const h = H[type]; if (!h) return envelope(null, false, R('UNSUPPORTED', '未知命令：' + type))

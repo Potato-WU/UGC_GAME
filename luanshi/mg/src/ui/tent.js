@@ -69,7 +69,7 @@ function recordPlate(w) {
   const g = new PIXI.Graphics(); for (let i = 0; i < 5; i++) { const r = rec[i], x = 14 + i * 20, y = 28
     if (!r) g.lineStyle(1, 0x8a6a3a).drawCircle(x, y, 5).lineStyle(0)
     else g.beginFill(r === '中' ? 0xc8321e : 0x111111).lineStyle(1, 0xd9c08a, .6).drawCircle(x, y, 6).endFill().lineStyle(0) }
-  c.addChild(g); c.x = w - pw - 8; c.y = 40
+  c.addChild(g); c.x = w - pw - 8; c.y = 48
   const NL = String.fromCharCode(10)
   tappable(c, () => { const lines = info.length ? info.slice(-5).map(r => `第 ${r.xun + 1} 旬 · ${r.ok ? '【中】' : '【错】'}${r.by && r.by !== '无' ? r.by : '军师'}说：${r.said}${r.ok ? '' : `
 　实情：${r.truth}`}`) : rec.map((r, i) => `第 ${i + 1} 报：${r === '中' ? '说中了' : '说错了'}`)

@@ -126,7 +126,7 @@ VIEWS.军队 = () => {
   add(sumBar, 12, 44)
   add(fitText(text(`全军 ${nf(tot === 1 ? 0 : tot)} 人 · 平均军纪 ${Math.round(A.troops.reduce((a, t) => a + (t.morale || 0), 0) / A.troops.length)} · 每旬粮耗 ${nf(A.troops.reduce((a, t) => a + (t.grain || 0), 0))}`, { size: 11, color: 0xd9c08a }), w - 24), 12, 58)
   // 主将副将
-  const slot = (t, label, which) => { const c = hstack([medal(t, 50), para(`${label}\n${t ? t.name : '空 ×' + (which === 'lead' ? '0.85' : '0.9')}`, 90, { size: 12, color: t ? 0xf3e3bd : 0xffb38a, bold: true })], 6); return tappable(c, () => pickTalent(which === 'lead' ? '选主将' : '选副将', async t2 => { const q = (await quote('army.quote', { troopId: tr.id, [which === 'lead' ? 'leadId' : 'viceId']: t2.id })).data; if (await run(send('talent.assign', { talentId: t2.id, post: 'officer', ref: `${tr.id}:${which}` }), `${t2.name} 任${label}，战力 ${nf(q?.power)}`)) reRender() }, t2 => t2.post !== 'away' && t2.id !== tr.leadId && t2.id !== tr.viceId)) }
+  const slot = (t, label, which) => { const c = hstack([medal(t, 50), para(`${label}\n${t ? t.name : '空 ×' + (which === 'lead' ? '0.85' : '0.9')}`, 90, { size: 12, color: t ? 0xf3e3bd : 0xffb38a, bold: true })], 6); c.hitArea = new PIXI.Rectangle(0, 0, 148, 54); return tappable(c, () => pickTalent(which === 'lead' ? '选主将' : '选副将', async t2 => { const q = (await quote('army.quote', { troopId: tr.id, [which === 'lead' ? 'leadId' : 'viceId']: t2.id })).data; if (await run(send('talent.assign', { talentId: t2.id, post: 'officer', ref: `${tr.id}:${which}` }), `${t2.name} 任${label}，战力 ${nf(q?.power)}`)) reRender() }, t2 => t2.post !== 'away' && t2.id !== tr.leadId && t2.id !== tr.viceId)) }
   add(slot(L, '主将', 'lead'), 12, 78); add(slot(D, '副将', 'vice'), 166, 78)
   add(para(`${tr.state === 'away' ? '出征' : '驻守'}\n军纪 ${tr.morale}`, 70, { size: 12, color: 0xf3e3bd, bold: true }), w - 80, 82)
   s.tab = '编队'
@@ -175,7 +175,7 @@ const ACTS = s => s.kind === 'wubao' ? [['侦察', 'scout'], ...(s.scouted ? [['
 VIEWS.郡图 = () => VIEWS.天下()
 VIEWS.天下 = () => {
   const s = st.天下, W = store.get('world'), P = store.get('player'), { w, h } = frame, home = W.sites[0]
-  if (store.get('stronghold')?.kind === 'wubao') { const bk = btn('回到我的县城', async () => { if (await run(send('demo.visit', {}))) { frame.onNav('城池') } }, { main: true, h: 34 }); add(bk, w - 12 - bk.bw, h - 44) }
+  if (store.get('stronghold')?.kind === 'wubao') { const bk = btn('回到我的县城', async () => { if (await run(send('demo.visit', {}))) { frame.onNav('城池') } }, { main: true, h: 32, size: 12 }); add(bk, w - 12 - bk.bw, 52) }
   add(tabsBar(['郡图', '各方', '阵营', '榜单', '天下'], s.tab, t => { s.tab = t; s.pin = null; reRender() }, { w: w - 24, dots: { 各方: (store.get('powers')?.intents || []).some(i => i.inXun <= 1 && !i.chosen) } }), 12, 4)
   const top = 44
   if (s.tab === '各方') return renderSituation(box, 0, top, w - 24 + 12, h - top - 4, reRender).x = 6

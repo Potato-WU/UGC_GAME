@@ -80,7 +80,8 @@ export function openSiege({ world, VW, VH, host, onDone }) {
     if (!n) return toast('布兵区里没有空地')
     if (CS && G.camp === 'grass' && sg.plans.includes('move')) orders.push({ s: G.step, kind: 'plan', k: 'move' })
     running = true; sel = null; autoB.visible = false; vibrate?.()
-    setHint(CS && G.camp === 'grass' ? '军师布好了阵，先把营挪到了水边。打起来以后再看时机用计。' : '军师布好了阵：冲车、刀盾在前，弓手在后。打起来以后看时机用计。')
+    const hasRam = G.deck.some(x => x.k === 'ram' && x.n > 0)
+    setHint(CS && G.camp === 'grass' ? '军师布好了阵，先把营挪到了水边。打起来以后再看时机用计。' : hasRam ? '军师布好了阵：冲车、刀盾在前，弓手在后。打起来以后看时机用计。' : '军师布好了阵：刀盾、矛戟在前，弓手在后。打起来以后看时机用计。')
   }
   const autoB = btn('军师布兵（一键）', autoDeploy, { h: 36, size: 13, main: true }); autoB.x = VW - autoB.bw - 10; autoB.y = VH - 168 - 46; root.addChild(autoB)
 
@@ -89,7 +90,7 @@ export function openSiege({ world, VW, VH, host, onDone }) {
   card({ kind: '临阵', title: `攻${sg.name}`, vertical: true, extra: [para([
     CS ? R0.text : `你从${R0.n}来。${R0.text}`,
     CS ? `你的营是「${sg.camp === 'water' ? '靠水扎营' : sg.camp === 'far' ? '离大营远扎' : '依草结营'}」。${sg.camp === 'grass' ? '草营最怕火：开打一阵后官军可能出城放火，可以先「移营避火」。' : ''}` : sg.alert ? '坞里已经知道你来了：墙上满员，吊桥拉起。' : '坞里还没察觉，墙上只有一半人。',
-    `${sg.windSaid.who}说今天刮${sg.windSaid.wind}（火攻要顺风；他说的不一定准）。`,
+    `${sg.windSaid.wind === '无风' ? `${sg.windSaid.who}说今日无风` : `${sg.windSaid.who}说今日刮${sg.windSaid.wind}`}（火攻要顺风；他说的不一定准）。`,
     CS ? '三功：破城门、夺下两座官仓、斩官军大将（县寺里的皇甫嵩帐）。三功都成，史书在这里拐个弯。' : '三功：破东门、夺下两座仓、擒住坞主。打到一半可以鸣金，保住兵。'].join('\n'), VW - 64, { size: 13, lh: 20 })],
     buttons: [...(sg.hero ? [['gate', '破门'], ['zhu', CS ? '斩将' : '擒主']].map(([g, n]) => btn(`让${sg.hero.name}立军令状：${n}`, async () => { if (await run(send('siege.pledge', { goal: g }), `${sg.hero.name}立下军令状：${n}`)) { closeLayer(); pledge.text = `军令状：${sg.hero.name} · ${n}` } }, { h: 36, size: 12, w: VW - 64 })) : []), btn('不立，开始布兵', closeLayer, { main: true, h: 40 })] })
   const pledge = text('', { size: 12, color: 0xff9a7a, bold: true, stroke: [0x1c0c06, 3] }); pledge.x = 10; pledge.y = 68; root.addChild(pledge)

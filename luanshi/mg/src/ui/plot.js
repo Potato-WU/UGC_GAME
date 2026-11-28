@@ -21,7 +21,7 @@ function placeActions(p, w) {
   const A = store.get('army'), items = []
   const act = (title, sub, fn, { dis = false } = {}) => { const c = new PIXI.Container(), bw = (w - 16) / 3
     const t1 = fitText(text(title, { size: 16, color: 0xfff1d0, bold: true }), bw - 20); t1.x = (bw - t1.width) / 2; t1.y = 10
-    const t2 = text(sub, { size: 11, color: 0xd9c08a, wrap: bw - 20, align: 'center' }); t2.x = (bw - t2.width) / 2; t2.y = t1.y + t1.height + 6; const bh = Math.max(74, t2.y + t2.height + 10); c.addChild(paper(bw, bh, { r: 6, tone: 'lacquer', line: 0xc9a35a }), t1, t2); c.bw = bw; c.bh = bh
+    const t2 = text(sub, { size: 11, color: 0xd9c08a, wrap: bw - 20, align: 'center' }); t2.x = (bw - t2.width) / 2; t2.y = t1.y + t1.height + 6; const bh = Math.max(74, t2.y + t2.height + 10); c.addChild(paper(bw, bh, { r: 6, tone: 'lacquer', line: 0xc9a35a }), t1, t2); c.bw = bw; c.bh = bh; c.hitArea = new PIXI.Rectangle(0, 0, bw, bh)
     if (dis) c.alpha = .5; return tappable(c, () => { if (dis) return; closeLayer(); fn() }) }
   const recruitHere = ['jiufang', 'keshe'].includes(p.key) || (['chapel', 'fu'].includes(p.key) && !has('jiufang') && !has('keshe'))
   if (recruitHere) items.push(act(p.key === 'jiufang' ? '设宴招贤' : p.key === 'keshe' ? '延客' : '门下来投', '看谁来投奔', () => openRecruit('投奔')))
@@ -115,7 +115,7 @@ async function buildPanel(p) {
     row.y = y; y += h + 8; sc.inner.addChild(row)
     if (q.can) tappable(row, async () => { if (await run(send('build.create', { plotId: p.id, key: k }), '开工')) { closeLayer(); globalThis.__guide?.('build') } })
   }
-  if (other.length) { const t = text(`其他区才能建：${other.map(k => B(k).name).join('、')}`, { size: 12, color: C.dim, wrap: VW - 40, lh: 18 }); t.x = 8; t.y = y + 2; sc.inner.addChild(t) }
+  if (other.length) { const t = text(`其他区才能建：${other.map(k => B(k).name).join('、')}`, { size: 12, color: 0xd9c08a, wrap: VW - 40, lh: 18 }); t.x = 8; t.y = y + 2; sc.inner.addChild(t) }
 }
 async function buildingCard(p) {
   const b = B(p.key), q = (await quote('build.quote', { plotId: p.id })).data, t = p.stewardId ? tal(p.stewardId) : null
@@ -136,7 +136,7 @@ async function buildingCard(p) {
   if (!b.hub && !['house', 'shelter', 'gate', 'tower', 'hidepit', 'chapel'].includes(p.key)) {
     const low = t && TI && t.star < TI.star
     const m = new PIXI.Container()
-    const mt = text(t ? `管事：${t.name}  ${'★'.repeat(t.star)}${low ? `\n低于推荐 ${TI.star} 星，加成减半` : '\n点击换人'}` : `缺管事 · 对口特长：${b.steward || '—'}${TI?.star > 1 ? ` · 推荐 ${TI.star} 星以上` : ''}\n点击安排`, { size: 13, color: t ? 0xfff1d0 : 0xffb38a, wrap: cw - 24, lh: 20 }); mt.x = 12; mt.y = 10; m.addChild(paper(cw, Math.max(56, mt.height + 20), { r: 6, tone: 'lacquer', line: 0xc9a35a }), mt)
+    const mt = text(t ? `管事：${t.name}  ${'★'.repeat(t.star)}${low ? `\n低于推荐 ${TI.star} 星，加成减半` : '\n点击换人'}` : `缺管事 · 对口特长：${b.steward || '—'}${TI?.star > 1 ? ` · 推荐 ${TI.star} 星以上` : ''}\n点击安排`, { size: 13, color: t ? 0xfff1d0 : 0xffb38a, wrap: cw - 24, lh: 20 }); mt.x = 12; mt.y = 10; const mh = Math.max(56, mt.height + 20); m.addChild(paper(cw, mh, { r: 6, tone: 'lacquer', line: 0xc9a35a }), mt); m.hitArea = new PIXI.Rectangle(0, 0, cw, mh)
     tappable(m, () => pickTalent(`${b.name}的管事`, t2 => run(send('talent.assign', { talentId: t2.id, post: 'steward', ref: p.id }), `${t2.name} 任${b.name}管事`).then(() => { closeLayer(); globalThis.__guide?.('steward') })))
     add(m)
   }
