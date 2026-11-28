@@ -5,6 +5,7 @@ import { store } from '../../../src/store.js'
 import { left, fmt } from '../../../src/time.js'
 import { setting, reduced, onSetting } from '../settings.js'
 import { offscreen } from '../plat.js'
+import { layerOpen } from '../ui/kit.js'
 import * as C from './core.js'
 const { TW, TH, PAD, CH, CM, OVERVIEW, ZMIN, ZMAX, STREET } = C
 const ICON = { grain: 'grain', coin: 'money', followers: 'people', wood: 'wood', weapon: 'arms', soldiers: 'arms', time: 'time', build: 'build', up: 'up', wine: 'grain', iron: 'wood' }
@@ -46,7 +47,7 @@ export function createWorld(app, { VW, VH, hooks }) {
   hit.on('globalpointermove', e => { if (!pts.has(e.pointerId)) return; const p = { x: e.global.x / root.scale.x, y: e.global.y / root.scale.y }; pts.set(e.pointerId, p); if (pinch && pts.size === 2) { const [a, b] = [...pts.values()]; return setZoom(pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d, (a.x + b.x) / 2, (a.y + b.y) / 2) } if (!drag) return; const dx = p.x - drag.x, dy = p.y - drag.y; drag.moved = Math.max(drag.moved, Math.abs(dx) + Math.abs(dy)); cam.x = drag.cx - dx / zoom; cam.y = drag.cy - dy / zoom; clampCam() })
   const end = e => { const p = pts.get(e.pointerId); pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (drag && p && drag.moved < 8 && e.type !== 'pointerupoutside') tap(p); if (!pts.size) drag = null }
   hit.on('pointerup', end); hit.on('pointerupoutside', end)
-  if (typeof window !== 'undefined' && window.addEventListener && !globalThis.__isWx) window.addEventListener('wheel', e => { anim = null; const r = app.view.getBoundingClientRect(), s = root.scale.x; setZoom(zoom * (e.deltaY < 0 ? 1.12 : .89), (e.clientX - r.left) / s, (e.clientY - r.top) / s) }, { passive: true })
+  if (typeof window !== 'undefined' && window.addEventListener && !globalThis.__isWx) window.addEventListener('wheel', e => { if (layerOpen()) return; anim = null; const r = app.view.getBoundingClientRect(), s = root.scale.x; setZoom(zoom * (e.deltaY < 0 ? 1.12 : .89), (e.clientX - r.left) / s, (e.clientY - r.top) / s) }, { passive: true })
   function tap(p) {
     const s = store.get('stronghold'); if (!s || !L) return
     const wx = cam.x + p.x / zoom, wy = cam.y + p.y / zoom

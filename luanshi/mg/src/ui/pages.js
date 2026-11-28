@@ -206,7 +206,7 @@ VIEWS.天下 = () => {
       const pin = new PIXI.Container(); pin.x = a; pin.y = b; const sz = x.kind === 'home' ? 46 : V.z < 2 && x.kind === 'village' ? 22 : 30; const im = sprite(`assets/ui2/${TOK(x)}.webp`, { w: sz }); pin.addChild(im)
       const t = text(x.name, { size: 10, color: C.ink, bold: true }), tb = rect(t.width + 6, t.height + 1, 0xf0e0be, { r: 2, line: [1, s.pin === x.id ? C.red2 : 0x5b3a1e] }); tb.x = -tb.width / 2; tb.y = 2; t.x = -t.width / 2; t.y = 2.5; pin.addChild(tb, t)
       tappable(pin, () => { s.pin = x.id; reRender() }); mapBox.addChild(pin) }
-    const zb = btn(s.zoom === 'all' ? '看近郊' : '看全郡', () => { s.zoom = s.zoom === 'all' ? 'near' : 'all'; reRender() }, { h: 30, size: 12 }); add(zb, (w - size) / 2 + 6, top + size - 36)
+    const zb = btn(s.zoom === 'all' ? '看近郊' : '看全郡', () => { s.zoom = s.zoom === 'all' ? 'near' : 'all'; reRender() }, { h: 30, size: 12 }); add(zb, (w - size) / 2 + 8, top + 8)
     add(para(`${s.zoom === 'all' ? '南阳郡北部—颍川郡 · 东西约二百一十公里' : '近郊 · 东西约六十公里'} · 草寇都在山里、卡在县与县之间的路上`, w - 24, { size: 11, color: 0xd9c08a }), 12, top + size + 6)
     if (W.faction && !P.flags?.changshe) { const bc = btn('④ 长社之围：赴援长社', goChangshe, { main: true, h: 34, cost: 2 }); add(bc, (w - bc.bw) / 2, top + size - 44) }   // 长社在郡图画面外，新玩家找不到（全链路试玩）
     if (!s.pin) awayStrip(w, top + size + 26)   // 放在地图下面，不压图

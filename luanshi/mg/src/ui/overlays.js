@@ -261,7 +261,7 @@ export function openLord(tab = '档案') {
     add(opt('roadLabels', '路名牌', [[true, '显示'], [false, '隐藏']]))
     add(section(W, '声音', [para('Demo 还没有声音，正式版在这里调音量。', W - 20, { size: 12, color: C.dim })]))
     add(hstack([btn('恢复默认设置', () => { resetSettings(); closeLayer(); openLord('设置'); toast('已恢复默认设置') }, { h: 38 }),
-      ...(m.demo ? [btn('重新开局', () => card({ kind: '重新开局', title: '确定重新开局？', body: '现在的进度会全部清掉，不能恢复。', buttons: [btn('算了', closeLayer, { h: 38 }), btn('清掉重来', () => { resetDemo(); isWx && globalThis.wx?.restartMiniProgram ? wx.restartMiniProgram({ path: '' }) : globalThis.location?.reload() }, { main: true, h: 38 })] }), { h: 38 })] : [])], 10))
+      ...(m.demo ? [btn('重新开局', () => card({ kind: '重新开局', title: '确定重新开局？', body: '现在的进度会全部清掉，不能恢复。', buttons: [btn('算了', closeLayer, { h: 38 }), btn('清掉重来', async () => { await resetDemo(); isWx && globalThis.wx?.restartMiniProgram ? wx.restartMiniProgram({ path: '' }) : globalThis.location?.reload() }, { main: true, h: 38 })] }), { h: 38 })] : [])], 10))
     add(para(`版本 ${cfg().version || ''} · 设置只存在这台设备上`, W, { size: 11, color: 0xd9c08a }))
   }
 }
@@ -271,14 +271,14 @@ let autoT = null
 export function openTimeline() {
   if (!store.meta.demo) return toast('演示模式没开')
   const x = store.meta.xunIndex, { VW, VH } = view(), W = VW - 24
-  const S = sheet('演示 · 节点时间轴', { h: Math.round(VH * .62), right: text(`第 ${x} 旬`, { size: 14, color: 0xfff1d0, bold: true }) })
+  const S = sheet('演示 · 节点时间轴', { h: Math.round(VH * .62), right: text(`第 ${x + 1} 旬`, { size: 14, color: 0xfff1d0, bold: true }) })
   const keys = [['accum:0', '积 0'], ['accum:1', '积 5'], ['accum:2', '积 11'], ['n1', '①'], ['n2', '②'], ['n3', '③'], ['n4', '④'], ['n4:factual', '④史实'], ['n4:rewritten', '④改写'], ['n5', '⑤'], ['n6', '⑥'], ['n7', '⑦'], ['ending:1', '招安'], ['ending:2', '黑山'], ['ending:3', '落草'], ['ending:4', '流窜']]
   const fl = flow(keys.map(([k, l]) => chip(l, async () => { if (await run(send('demo.jump', { key: k }), '已跳到 ' + l)) closeLayer() }, { size: 13 })), W, 6); fl.x = 12; S.body.addChild(fl)
   // 逐旬刻度
   const N = cfg().nodes, total = N[N.length - 1].to, tw = W / total, ruler = new PIXI.Container(); ruler.x = 12; ruler.y = fl.bh + 16
-  for (let k = 0; k < total; k++) { const n = N.find(m2 => k >= m2.from && k < m2.to), col = [0x8a7a5a, 0xb0281c, 0xc05a1e, 0x8a6a1a, 0x5a7a2a, 0x3a5a7a, 0x5a3a7a, 0x3a3a3a][n.id] || 0x888888; const b = rect(tw - 1, 22, k === x ? 0xffffff : col, { alpha: k < x ? .5 : 1 }); b.x = k * tw; ruler.addChild(b); tappable(b, async () => { if (k <= store.meta.xunIndex) return toast('只能往后推；往前请点上面的节点'); if (await run(send('demo.clock', { mode: 'auto', untilXun: k }), `推进到第 ${k} 旬`)) { closeLayer(); openTimeline() } }, { press: false }) }
+  for (let k = 0; k < total; k++) { const n = N.find(m2 => k >= m2.from && k < m2.to), col = [0x8a7a5a, 0xb0281c, 0xc05a1e, 0x8a6a1a, 0x5a7a2a, 0x3a5a7a, 0x5a3a7a, 0x3a3a3a][n.id] || 0x888888; const b = rect(tw - 1, 22, k === x ? 0xffffff : col, { alpha: k < x ? .5 : 1 }); b.x = k * tw; ruler.addChild(b); tappable(b, async () => { if (k <= store.meta.xunIndex) return toast('只能往后推；往前请点上面的节点'); if (await run(send('demo.clock', { mode: 'auto', untilXun: k }), `推进到第 ${k + 1} 旬`)) { closeLayer(); openTimeline() } }, { press: false }) }
   S.body.addChild(ruler)
-  const row = hstack([btn('推进一旬', () => run(send('demo.clock', { xun: 1 }), '推进一旬'), { main: true, h: 38 }), btn('推进三旬', () => run(send('demo.clock', { mode: 'auto', untilXun: store.meta.xunIndex + 3 }), '推进三旬'), { h: 38 }),
+  const row = hstack([btn('推进一旬', async () => { if (await run(send('demo.clock', { xun: 1 }), '推进一旬')) { closeLayer(); openTimeline() } }, { main: true, h: 38 }), btn('推进三旬', async () => { if (await run(send('demo.clock', { mode: 'auto', untilXun: store.meta.xunIndex + 3 }), '推进三旬')) { closeLayer(); openTimeline() } }, { h: 38 }),
     btn(autoT ? '停止自动' : '自动推进', () => { if (autoT) { clearInterval(autoT); autoT = null } else autoT = setInterval(async () => { if (store.get('player')?.phase === 'ending' || store.get('battle')) { clearInterval(autoT); autoT = null; return } await send('demo.clock', { xun: 1 }) }, 4000); closeLayer(); openTimeline() }, { h: 38 })], 8)
   row.x = 12; row.y = ruler.y + 40; S.body.addChild(row)
   const tip = para('快照取第二十二节统一目标表中值；④ 之后可切「史实 / 改写」对比。', W, { size: 11, color: 0xd9c08a }); tip.x = 12; tip.y = row.y + 52; S.body.addChild(tip)
