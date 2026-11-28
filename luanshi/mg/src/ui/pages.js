@@ -210,6 +210,7 @@ VIEWS.天下 = () => {
         if (a === 'visit') { if (await run(send('demo.visit', { target: 'fan' }))) { st.天下.pin = null; frame.onNav('城池'); toast('樊家坞 · 点郡图回到自己的城') } return }   // 演示：看坞堡版图（战斗设计第八节）
         if (a === 'scout') { const env = await run(send('map.scout', { siteId: p.id })); if (env) { toast(`斥候回报：约 ${nf(env.data.power.mid)}，准确度 ${env.data.power.accuracy}%`); reRender() } return }
         if (a === 'attack' && p.kind === 'wubao') return pickRoute(p)
+        if (a === 'campaign') { (async () => { const env = await run(send('siege.start', { siteId: p.id, route: 'changshe' })); if (env) { st.天下.pin = null; globalThis.__enterSiege?.() } })(); return }   // 长社之围：在长社城下真打
         sortie(p, a) }, { h: 34, main: a !== 'scout' && a !== 'visit', cost: a === 'scout' ? 1 : a === 'visit' ? 0 : 2 })), 8)])
       add(info, 12, h - info.bh - 6)
     }
@@ -219,6 +220,9 @@ VIEWS.天下 = () => {
     const RI = P.rankInfo, nodes = [para(`${P.flags?.campGov ? '官府 · 县尉佐吏' : '黄巾 · ' + P.rank}\n位阶按信众：1000 渠帅、3000 小方、7000 大方。但郡里每级有名额，信众够了还得排得进去。`, w - 44, { size: 13 }), ...(RI ? RI.tiers.map(t => para(`${t.title}（${t.quota} 个名额，信众 ${nf(t.need)}）：${t.holders.join('、') || '空缺'}`, w - 44, { size: 12, color: t.holders.some(h => h.endsWith('（你）')) ? 0xa32b1f : C.ink })) : []), ...(RI?.blocked ? [para('你的信众够渠帅了，但名额被别人占着：要么多拉信众挤上去，要么等他们出事。', w - 44, { size: 12, color: C.red2 })] : [])]
     if (F) nodes.push(para(F.campaign, w - 44, { size: 15, bold: true }), vsBar(w - 44, F.us, F.them, `黄巾 ${nf(F.us)}`, `官军 ${nf(F.them)}`), para(`你已出兵战力 ${nf(F.mine)} · 第 ${F.endsAtXun} 旬结算`, w - 44, { size: 12 }), btn('出兵长社', () => sortie(W.sites.find(x => x.id === 'changshe'), 'campaign'), { main: true, cost: 2, h: 38 }))
     else nodes.push(para('④ 长社之围开始后，这里显示全服黄巾与官军的兵力对比。', w - 44, { size: 12, color: C.dim }))
+    if (P.phase === 'accum') { const MO = P.mole, cl = MO?.clues || []
+      nodes.unshift(para(`风声 ${Math.round(P.stats.pressure)}。${cl.length ? '最近的风声：\n' + cl.slice(-3).map(c => '· ' + c).join('\n') : P.moleDone === 'caught' ? '告密的线已经断了。' : P.moleDone === 'reported' ? '已经有弟子告发过你了。' : '暂时没听到什么。'}`, w - 44, { size: 12, color: cl.length ? C.red2 : C.ink }),
+        btn(P.flags?.confessed ? '已经自首' : '到县廷自首', () => card({ kind: '自首', title: '到县廷自首？', body: '交出名册，官府不再追究：风声清零，告密的威胁也没了。\n代价：道心 −25，信众散去三成；史书上这一节朱笔改写。', vertical: true, buttons: [btn('自首', async () => { if (await run(send('lord.confess', {}), '你自首了')) { closeLayer(); reRender() } }, { main: true, h: 38 }), btn('再想想', closeLayer, { h: 36 })] }), { h: 34, dis: !!P.flags?.confessed })) }
     add(section(w - 24, '阵营', nodes), 12, top)
   }
   if (s.tab === '榜单') {   // 郡内六个机器人玩家与各方（成品审核：战功决定第二幕起点）
@@ -248,6 +252,7 @@ function awayStrip(w, y) {
 }
 // 攻坞：先选从哪条路过去（战斗设计第八节第 5 小节）。路线决定布兵区和坞里有没有警觉
 const ROUTE_TXT = [['road', '大路（东）', '快，正对坞门，冲车能推；一定被土丘哨看见：墙上满员，骑从会绕到背后'], ['forest', '林中小路（北）', '不易被发现，墙上只有一半人；隔着水壕过不去，要绕到东门'], ['ford', '涉水（西）', '过浅滩打后门、马厩，出其不意；过水又慢又挨射，冲车推不过去']]
+globalThis.__pickRoute = site => pickRoute(site)   // 会议厅帐中记直接出兵用
 function pickRoute(site) {
   card({ kind: '出兵', title: `攻${site.name}：走哪条路？`, body: ROUTE_TXT.map(([, n, t]) => `${n}：${t}。`).join('\n') + '\n路线定了就改不了。政令 −2。', vertical: true,
     buttons: [...ROUTE_TXT.map(([k, n]) => btn(`走${n}`, async () => { closeLayer(); const env = await run(send('siege.start', { siteId: site.id, route: k })); if (env) { st.天下.pin = null; globalThis.__enterSiege?.() } }, { w: view().VW - 64, h: 40, size: 13, main: k === 'road' })), btn('再想想', closeLayer, { h: 36 })] })

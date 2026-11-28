@@ -2,7 +2,7 @@
 import { PIXI, text, rect } from '../px.js'
 import { store } from '../../../src/store.js'
 import { send } from '../../../src/api/index.js'
-import { C, nf, btn, run, scroller, paper, view } from './kit.js'
+import { C, nf, btn, run, scroller, paper, view, toast } from './kit.js'
 const ST_COL = { 死敌: 0x8a1a10, 敌视: 0xb04a2a, 观望: 0x8a7a5a, 亲近: 0x4a7a3a, 同盟: 0x2f5a22 }
 const RES_N = { policy: '令', coin: '钱帛', grain: '粮', soldiers: '兵', wine: '酒' }
 export function renderSituation(host, x, y, w, h, rerender) {
@@ -25,9 +25,20 @@ export function renderSituation(host, x, y, w, h, rerender) {
   // 各方之间（待完善清单 #16）：不只是对你的态度，他们彼此也在斗
   if (V.news?.length || V.ties?.length) { const box = new PIXI.Container(), cw = w - 24
     const tl = text('各方之间', { size: 15, color: C.ink, bold: true }); tl.x = 10; tl.y = 6; box.addChild(tl)
-    const ties = text((V.ties || []).map(t => `${t.a.replace('神上使', '')}—${t.b.replace('神上使', '')}：${t.stance}`).join('　'), { size: 11, color: C.dim, wrap: cw - 20, lh: 16 }); ties.x = 10; ties.y = 28; box.addChild(ties)
+    const ties = text([...(V.ties || []).map(t => `${t.a.replace('神上使', '')}—${t.b.replace('神上使', '')}：${t.stance}`), ...(V.bots || []).map(b => `${b.name}${b.alive ? (b.allied ? '（盟）' : `（${b.temper}）`) + '：' + b.stance : '：已灭'}`)].join('　'), { size: 11, color: C.dim, wrap: cw - 20, lh: 16 }); ties.x = 10; ties.y = 28; box.addChild(ties)
     const nw = text((V.news || []).slice(0, 3).map(n => `· 第 ${n.xun} 旬　${n.text}`).join('\n'), { size: 12, color: C.ink, wrap: cw - 20, lh: 18 }); nw.x = 10; nw.y = ties.y + ties.height + 6; box.addChild(nw)
     box.addChildAt(paper(cw, nw.y + nw.height + 10, { r: 6, tone: 'silk', line: 0x8a6a3a }), 0); sc.inner.addChild(box); yy = nw.y + nw.height + 22 }
+  // 对方军师（军师对抗与告密 第二节）：你看不到他的底牌，先侦知，再反间或诱敌
+  if (V.foeAdv) { const F = V.foeAdv, box = new PIXI.Container(), cw = w - 24
+    const tl = text(`对方军师 · ${F.name}`, { size: 15, color: C.ink, bold: true }); tl.x = 10; tl.y = 6; box.addChild(tl)
+    const d = text((F.known ? F.traitText : '性子：？（没摸清前，反间和诱敌都是赌）') + (F.fooled ? `\n他正信着你放的风（还管 ${F.fooled} 次讨伐）。` : ''), { size: 12, color: C.dim, wrap: cw - 20, lh: 17 }); d.x = 10; d.y = 30; box.addChild(d)
+    const act = async (cmd, ok) => { const env = await run(send(cmd, {})); if (env) { toast(ok(env.data)); rerender() } }
+    const bs = [btn(F.known ? '已摸清' : '侦知', () => act('foe.spy', r => `${F.name}——${r.text}`), { h: 32, size: 12, dis: F.known, w: 88 }),
+      btn(`反间${F.sowChance != null ? ' ' + F.sowChance + '%' : ''}`, () => act('foe.sow', r => r.ok ? '反间成了：他信了你兵多粮足。' : '反间被识破了，追剿 +8。'), { h: 32, size: 12, w: 100 }),
+      btn('诱敌', () => act('foe.lure', r => r.text), { h: 32, size: 12, dis: !F.canLure, w: 80 })]
+    let bx = 10; for (const b of bs) { b.x = bx; b.y = d.y + d.height + 8; box.addChild(b); bx += b.bw + 8 }
+    const cost = text('侦知：令 1、钱 100　反间：令 2、钱 300　诱敌：令 2，要郡兵正在路上', { size: 10, color: C.dim }); cost.x = 10; cost.y = d.y + d.height + 46; box.addChild(cost)
+    box.addChildAt(paper(cw, cost.y + 22, { r: 6, tone: 'silk', line: 0x3a5a7a }), 0); box.y = yy; sc.inner.addChild(box); yy += cost.y + 34 }
   if (!V.intents.length) { const t = text('眼下各方都没有冲着你来的动向。趁这时候经营、练兵。', { size: 14, color: C.dim, wrap: w - 40 }); t.x = 6; t.y = yy; sc.inner.addChild(t); yy += 30 }
   for (const it of [...V.intents].sort((a, b) => a.inXun - b.inXun)) {
     const card = new PIXI.Container(), cw = w - 24, urgent = it.inXun <= 1

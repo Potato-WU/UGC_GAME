@@ -13,6 +13,8 @@ export function createHud(VW, VH, safe, H) {
   const ring = sprite('assets/ui2/ring.webp', { w: 66, ax: 0, ay: 0 }); const por = sprite('assets/ui/por_lord.webp', { w: 50, ax: .5, ay: .5 }); por.x = 33; por.y = 33
   const pm = new PIXI.Graphics().beginFill(0xffffff).drawCircle(33, 33, 25).endFill(); por.mask = pm; face.addChild(pm, por, ring)
   tappable(face, () => H.onLord?.()); root.addChild(face)
+  // 阵营徽记（成品审核：时间条旁的阵营与位阶，点开直达郡图 · 阵营）
+  const camp = new PIXI.Container(); camp.x = 50; camp.y = top - 2; const campG = new PIXI.Graphics(), campT = text('', { size: 11, color: 0xfff1d0, bold: true }); camp.addChild(campG, campT); tappable(camp, () => H.onCamp?.()); root.addChild(camp)
   const nameBox = new PIXI.Container(); nameBox.x = 76; nameBox.y = top + 2; root.addChild(nameBox)
   const nameT = text('', { size: 14, color: 0xf6e3b4, bold: true }), rankT = text('', { size: 11, color: 0xd9c08a }); rankT.y = 21; nameBox.addChild(nameT, rankT)   // 名字区只有 66 宽：名字截四字，位阶不带威望
   // 资源三项
@@ -25,7 +27,7 @@ export function createHud(VW, VH, safe, H) {
   })
   // 第二行：政令、时间、道心、追剿
   const row2 = new PIXI.Container(); row2.y = top + 46; root.addChild(row2)
-  const pol = new PIXI.Container(); pol.x = 8; pol.addChild(rect(58, 24, 0x8a2a1a, { r: 12, line: [1, 0xe3c27a] })); const polT = text('', { size: 12, color: 0xfff1d0, bold: true }); polT.x = 8; polT.y = 4; pol.addChild(polT); row2.addChild(pol)
+  const pol = new PIXI.Container(); pol.x = 8; tappable(pol, () => H.onGauge?.('policy')); pol.addChild(rect(58, 24, 0x8a2a1a, { r: 12, line: [1, 0xe3c27a] })); const polT = text('', { size: 12, color: 0xfff1d0, bold: true }); polT.x = 8; polT.y = 4; pol.addChild(polT); row2.addChild(pol)
   const time = new PIXI.Container(); time.x = 72; const tw = VW - 72 - 8 - 2 * 74; time.addChild(rect(tw, 24, 0x6a1a10, { r: 4, line: [1, 0xc9a35a] })); const timeT = text('', { size: 12, color: 0xfff1d0, bold: true }); timeT.x = 8; timeT.y = 4; time.addChild(timeT); row2.addChild(time)
   tappable(time, () => H.onTime?.())
   const gauge = (x, label, col, onTap) => { const g = new PIXI.Container(); g.x = x; g.addChild(rect(70, 24, 0x2a1a10, { r: 4, alpha: .85, line: [1, 0x8a6a3a] })); const t = text('', { size: 11, color: 0xfff1d0, bold: true }); t.x = 6; t.y = 1; g.addChild(t); const bar = rect(58, 4, col, { r: 2 }); bar.x = 6; bar.y = 17; g.addChild(rect(58, 4, 0x000000, { r: 2, alpha: .4 })).x = 6; g.children[g.children.length - 1].y = 17; g.addChild(bar); g._t = t; g._bar = bar; g._label = label; tappable(g, onTap); row2.addChild(g); return g }
@@ -60,9 +62,13 @@ export function createHud(VW, VH, safe, H) {
   function setTab(name) { cur = name; tabs.forEach((c, n) => { c._on.visible = TABS[n][0] === name }); for (const f of [altar, mapB, adv, todo, hall]) f.visible = name === '城池' }
   setTab('城池')
   function update() {
-    const P = store.get('player'), m = store.meta; if (!P || store.get('siege')) { root.visible = false; return } root.visible = true   // 攻坞时整屏让给战场
+    const P = store.get('player'), m = store.meta; if (!P || store.get('siege') || globalThis.__sceneOn) { root.visible = false; return } root.visible = true   // 攻坞时整屏让给战场
     nameT.text = P.name.length > 4 ? P.name.slice(0, 4) : P.name; rankT.text = P.phase === 'accum' ? '乡帅' : P.rank
     for (const c of RES) c._t.text = nf(P.res[c._k])
+    const blink = Math.floor(Date.now() / 400) % 2   // 粮只够两旬以内：粮那一格变红闪
+    RES[0].children[0].tint = (P.grainXun ?? 9) <= 2 ? (blink ? 0xff6a50 : 0xffffff) : 0xffffff; RES[0]._t.style.fill = (P.grainXun ?? 9) <= 2 ? 0xffb0a0 : 0xfff1d0
+    const cg = P.flags?.campGov || P.flags?.confessed, cl = P.phase === 'accum' ? (P.flags?.confessed ? '官' : '隐') : cg ? '官' : '黄'
+    if (campT.text !== cl) { campT.text = cl; campG.clear().beginFill(cl === '黄' ? 0xc9961a : cl === '官' ? 0x2f4f78 : 0x5b4a3a).lineStyle(1.5, 0xfff1d0).drawCircle(10, 10, 10).endFill(); campT.x = 10 - campT.width / 2; campT.y = 10 - campT.height / 2 }
     polT.text = `令 ${n1(P.stats.policy)}/12`
     const l = left(m.nextXunAt)
     timeT.text = `${m.node?.name || ''}  第 ${m.xunInNode ?? '—'} 旬  ${l > 0 ? '余 ' + fmt(l) : ''}`

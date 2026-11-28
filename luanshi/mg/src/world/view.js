@@ -21,6 +21,10 @@ export function createWorld(app, { VW, VH, hooks }) {
   const vign = new PIXI.Sprite(vignTex(VW, VH)); vign.width = VW; vign.height = VH; overlay.addChild(vign)
   const tint = rect(VW, VH, 0xffffff, { alpha: 0 }); overlay.addChild(tint)
   const marks = new PIXI.Container(); root.addChild(marks)
+  const snow = new PIXI.Graphics(); root.addChild(snow); const flakes = Array.from({ length: 70 }, (_, k) => ({ x: (k * 97) % VW, y: (k * 53) % VH, v: 18 + (k % 5) * 7, r: 1 + (k % 3) * .6 }))   // 冬天下雪（成品审核：画面随季节变）
+  // 右上角小地图：整张版图的缩略，框出当前镜头；点哪里跳到哪里
+  const mini = new PIXI.Container(); mini.x = VW - 104; mini.y = 172; root.addChild(mini); let miniS = null; const miniF = new PIXI.Graphics(), MW = 96
+  mini.eventMode = 'static'; mini.on('pointertap', e => { if (!overview || !miniS) return; const p = mini.toLocal(e.global), wx = overview.x + p.x / MW * overview.w, wy = overview.y + p.y / miniS.height * overview.h; e.stopPropagation(); anim = null; cam.x = wx - VW / 2 / zoom; cam.y = wy - VH / 2 / zoom; clampCam() })
   // 输入层：整屏透明，接拖动、缩放、点击
   const hit = new PIXI.Graphics(); hit.beginFill(0, .001).drawRect(0, 0, VW, VH).endFill(); hit.eventMode = 'static'; root.addChildAt(hit, 2)
 
@@ -62,6 +66,7 @@ export function createWorld(app, { VW, VH, hooks }) {
     C.setGroundTex(T)
     const N = L.n + PAD * 2, a = C.toWorld(-PAD, L.n + PAD), b = C.toWorld(L.n + PAD, -PAD), c = C.toWorld(L.n + PAD, L.n + PAD), d = C.toWorld(-PAD, -PAD)
     overview = C.paintRegion(L, -PAD, -PAD, N, N, 6, .3, false)
+    mini.removeChildren(); miniS = new PIXI.Sprite(texFrom(overview.canvas)); miniS.width = MW; miniS.height = MW * overview.h / overview.w; mini.addChild(rect(MW + 6, miniS.height + 6, 0x2a1a10, { r: 6, alpha: .8, line: [1, 0xb8904a] })).position.set(-3, -3); mini.addChild(miniS, miniF)
     ovSprite = new PIXI.Sprite(texFrom(overview.canvas)); Object.assign(ovSprite, { x: overview.x, y: overview.y, width: overview.w, height: overview.h }); ground.addChild(ovSprite)
     world = { x0: a.x, x1: b.x, y0: d.y - 300, y1: c.y }
     decorB = C.makeDecor(L); walkers = C.makeWalkers(L)
@@ -122,7 +127,7 @@ export function createWorld(app, { VW, VH, hooks }) {
     }
     for (const b of s.bubbles || []) { const p = s.plots.find(x => x.id === b.plotId); if (!p || p.dueAt) continue; const mid = C.toWorld(p.i + p.size / 2, p.j + p.size / 2); mid.y -= C.plotLift(p); add(mid.x + 24, mid.y - 40 - p.size * 18, pill(`${b.text}/旬`, { bg: 0xfaf0d8, fg: 0x4a3020, alpha: .8, icon: ICON[b.kind], size: 10 })) }
     for (const a of s.anomalies || []) if (a.event) { const at = anomalyPos(a); add(at.x, at.y - 46, pill('！', { bg: 0xc0301e, size: 14 }), () => hooks.onAnomaly?.(a)) }
-    for (const l of L.labels || []) { if (l.road ? !setting('roadLabels') : !setting('labels')) continue; const c = C.toW(l.i, l.j); add(c.x, c.y, pill(l.name, { bg: l.road ? 0x5b3a1e : l.far ? 0x465046 : 0xf3e6c4, fg: l.road || l.far ? 0xf3e3bd : 0x3b2416, size: l.road || l.far ? 10 : 13, alpha: .9, border: l.road || l.far ? null : 0x8a6a3a }), () => zoomTo(STREET, l.i, l.j), null, true) }
+    for (const l of [...(L.labels || [])].sort((a, b) => (a.road ? 1 : a.far ? 2 : 0) - (b.road ? 1 : b.far ? 2 : 0))) { if (l.road ? !setting('roadLabels') : !setting('labels')) continue; const c = C.toW(l.i, l.j); add(c.x, c.y, pill(l.name, { bg: l.road ? 0x5b3a1e : l.far ? 0x465046 : 0xf3e6c4, fg: l.road || l.far ? 0xf3e3bd : 0x3b2416, size: l.road || l.far ? 10 : 13, alpha: .9, border: l.road || l.far ? null : 0x8a6a3a }), () => zoomTo(STREET, l.i, l.j), null, true) }
   }
   const anomalyPos = a => { const P = (L.anchors || {})[a.kind] || [L.n / 2, L.n / 2]; return C.center(P[0], P[1]) }
   function placeMarks() {
@@ -133,7 +138,7 @@ export function createWorld(app, { VW, VH, hooks }) {
     for (const m of labelItems) {
       if (!far) { m.node.visible = false; continue }
       placeOne(m); const b = { x: m.node.x - m.node.width / 2, y: m.node.y - m.node.height, w: m.node.width, h: m.node.height }
-      const clash = placed.some(q => b.x < q.x + q.w + 2 && b.x + b.w + 2 > q.x && b.y < q.y + q.h && b.y + b.h > q.y)
+      const clash = placed.some(q => b.x < q.x + q.w + 8 && b.x + b.w + 8 > q.x && b.y < q.y + q.h + 4 && b.y + b.h + 4 > q.y)
       m.node.visible = !clash; if (!clash) placed.push(b)
     }
   }
@@ -218,10 +223,15 @@ export function createWorld(app, { VW, VH, hooks }) {
     const nodeId = store.meta.node?.id || 0, se = C.season(nodeId)
     tint.tint = nodeId === 5 ? 0x46556e : se === '冬' ? 0xd6e2f0 : se === '秋' ? 0xd68c28 : 0xffffff; tint.alpha = nodeId === 5 ? .18 : se === '冬' ? .16 : se === '秋' ? .09 : 0
     buildMarks(s); placeMarks()
+    // 雪
+    snow.clear(); if (se === '冬' && !reduced()) { snow.beginFill(0xffffff, .85); for (const f of flakes) { f.y += f.v * dt; f.x += Math.sin(clock * 1.3 + f.v) * 6 * dt; if (f.y > VH) { f.y = -4; f.x = (f.x * 7 + 13) % VW } snow.drawCircle(f.x, f.y, f.r) } snow.endFill() }
+    // 小地图上的镜头框
+    mini.visible = !!miniS && !far && !globalThis.__sceneOn && !store.get('siege') && setting('minimap') !== false
+    if (mini.visible) { const k = MW / overview.w; miniF.clear().lineStyle(1.5, 0xffd27a).drawRect((cam.x - overview.x) * k, (cam.y - overview.y) * k, VW / zoom * k, VH / zoom * k) }
   }
   onSetting(k => { lastMarks = ''; if (k === 'quality') { for (const c of chunks.values()) c.destroy({ texture: true, baseTexture: true }); chunks = new Map() } })
   return { root, tick, focus, zoomTo, cityView: () => L && cityView(true), isFar: () => zoom < OVERVIEW, camera: () => ({ zoom, ...cam }), layout: () => L, ready: () => !!world,
-    objs, hooks, setHide: f => { hide = f; lastMarks = '' }, marksLayer: marks }
+    objs, hooks, setHide: f => { hide = f; lastMarks = '' }, marksLayer: marks, setMiniY: y => { mini.y = y } }
 }
 
 function skyTex(w, h) { const c = offscreen(4, 256), g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#d9dcc4'); gr.addColorStop(.5, '#a9b57a'); gr.addColorStop(1, '#8a9c58'); g.fillStyle = gr; g.fillRect(0, 0, 4, 256); const t = texFrom(c); const s = new PIXI.Texture(t.baseTexture); return s }

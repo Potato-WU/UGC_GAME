@@ -283,5 +283,9 @@ function afterScreen(s, show = false) {
 function logCard() {
   const K = store.get('council'), lines = (K?.log || []).filter(l => l.q).map(l => `${l.q}${l.a ? '——' + l.a : ''}`)
   if (K?.whisper) lines.push(`散帐后，${K.whisper.name}留下：${K.whisper.text}`)
-  card({ kind: '帐中记', title: `第 ${store.meta.xunInNode ?? ''} 旬升帐`, extra: [para(lines.length ? lines.map(x => '·' + x).join('\n') : '这一旬帐里没议什么事。', 300, { size: 13, lh: 20 })], buttons: [btn('合上', closeLayer, { main: true, h: 38 })] })
+  // 帐里议定了出兵压服豪强：直接从帐中记出兵攻坞（会议厅与攻坞连起来）
+  const goFan = (K?.matters || []).some(m => ['offer', 'report'].includes(m.kind) && m.adoptedKey === 'force'), fan = (store.get('world')?.sites || []).find(s => s.kind === 'wubao')
+  const bs = [btn('合上', closeLayer, { main: !goFan, h: 38 })]
+  if (goFan && fan) bs.unshift(btn(`依议出兵：攻${fan.name}`, () => { closeLayer(); globalThis.__pickRoute?.(fan) }, { main: true, h: 38 }))
+  card({ kind: '帐中记', title: `第 ${store.meta.xunInNode ?? ''} 旬升帐`, extra: [para(lines.length ? lines.map(x => '·' + x).join('\n') : '这一旬帐里没议什么事。', 300, { size: 13, lh: 20 })], buttons: bs, vertical: goFan })
 }

@@ -16,6 +16,7 @@ const ICON_K = { grain: 'grain', coin: 'coin', wood: 'wood', followers: 'followe
 // ===================== 事件卡 / 城中异常 =====================
 export function openEvent(e) {
   if (!e) return toast('没有待办')
+  if (e.scene && globalThis.__enterScene?.(e)) return   // 有场面的事件到现场去演
   const { VW } = view(), W = VW - 32
   const opts = e.options.map((o, n) => {
     const c = new PIXI.Container(), w = W - 32
@@ -199,6 +200,7 @@ export function openDrawer() {
   if (P.phase === 'accum') add(para(`暗中编伍 ${nf(P.hidden)} / ${nf(c.hidden || 0)} 人，起事时转为道众`, W, { size: 12, color: 0xd9c08a }))
 }
 export function explainGauge(kind) {
+  if (kind === 'policy') { const P = store.get('player'), W = view().VW - 64; return card({ kind: '为什么是这个数', title: `政令 ${n1(P.stats.policy)} / 12`, extra: [para('每旬回 6 点，最多攒到 12 点。\n花在：建造、升级 1 点；传教 2 点；祭天 3 点；出兵、攻坞、反间、诱敌 2 点；侦察、侦知、应对动向 1 点。\n事情永远比点数多：挑着做，是这个游戏要你想的地方。', W, { size: 13, lh: 20 })], buttons: [btn('知道了', closeLayer, { main: true, h: 36 })] }) }
   const P = store.get('player'), H = P.history || [], dao = kind === 'dao', { VW, VH } = view()
   const RULE = dao ? [['低于 30', '每旬信众流失 3%'], ['低于 40', '城里有人摘黄巾'], ['70 以上', '信众去道坛叩拜，可组建黄巾力士']] : [['25 起', '城外出现官军斥候'], ['50 起', '烽火台点火'], ['60 起', '郡府会派兵讨伐（提前两旬露出来，见军情 → 局势）']]
   const S = sheet(`${dao ? '道心' : (P.phase === 'accum' ? '风声' : '追剿压力')} · ${n1(dao ? P.stats.daoXin : P.stats.pressure)}`, { h: Math.round(VH * .5) }), W = VW - 24
@@ -221,6 +223,10 @@ export function openLord(tab = '档案') {
     add(section(W, `品级 ${RK.map(r => r[0]).join(' › ')}`, [para(`现在：${P.rank}。${nx ? `信众 ${nf(f)} / ${nf(nx[1])}，到了升「${nx[0]}」` : '已是最高品级'}。品级越高，名人越多、越能参加大战。`, W - 20, { size: 13 })]))
     add(section(W, '数值', [flow([['威望', nf(P.stats.prestige)], ['信众', nf(f)], ['兵员', nf(P.res.soldiers)], ['道心', n1(P.stats.daoXin)], ['追剿', n1(P.stats.pressure)], ['粮可支', `${P.grainXun ?? '—'} 旬`]].map(([a, b]) => para(`${a}  ${b}`, (W - 40) / 2, { size: 14 })), W - 20, 6)]))
     add(section(W, '本幕关键抉择', [para((store.get('log') || []).filter(l => l.tag === '抉择' || l.tag === '应对').slice(0, 8).map(l => `第${l.xun}旬 · ${l.text}`).join('\n') || '还没有。', W - 20, { size: 12 })]))
+    const LG = store.get('log') || [], sieges = LG.filter(l => l.tag === '攻坞'), rk = (P.ranks?.战功 || []).findIndex(r => r.me) + 1
+    add(section(W, '战功', [para(`威望 ${nf(P.stats.prestige)}，郡里战功榜第 ${rk || '—'} 名。\n${sieges.length ? sieges.slice(0, 4).map(l => `第${l.xun}旬 · ${l.text}`).join('\n') : '还没有亲自攻过坞堡。'}`, W - 20, { size: 12 })]))
+    const TITLE = [[P.flags?.fanTaken, '破坞者', '擒住樊家家主'], [P.moleDone === 'caught', '识奸', '揪出告密的弟子'], [(store.get('powers')?.foeAdv?.fooled || 0) > 0 || LG.some(l => l.tag === '反间' && l.text.includes('信了')), '反间计成', '让郡府主簿信了你的风'], [LG.some(l => l.tag === '诱敌' && l.text.includes('埋伏')), '设伏', '诱郡兵冒进入伏'], [(P.chronicle || []).filter(c => c.branch).length >= 3, '改支流', '三处以上走出了支流'], [P.flags?.confessed, '自首', '起事前向县廷自首']].filter(t => t[0])
+    add(section(W, '称号', [para(TITLE.length ? TITLE.map(t => `【${t[1]}】${t[2]}`).join('\n') : '还没有。攻破坞堡、揪出内奸、反间得手……都会留下称号。', W - 20, { size: 12 })]))
     if (m.demo) add(btn('演示：节点时间轴', () => { closeLayer(); openTimeline() }, { h: 38 }))
   } else {
     const opt = (k, label, list, note = '') => section(W, label, [note ? para(note, W - 20, { size: 11, color: C.dim }) : null, hstack(list.map(([v, t]) => chip(t, () => { setSetting(k, v); closeLayer(); openLord('设置') }, { on: setting(k) === v, size: 13 })), 6)])

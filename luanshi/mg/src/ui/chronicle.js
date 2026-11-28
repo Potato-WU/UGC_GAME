@@ -41,6 +41,8 @@ export function renderChronicle(host, w, h) {
     const tl = (node?.name || '').replace(/^[①-⑦]\s*/, '').slice(0, 5), tt = text(tl, { size: 13, color: 0xfbe7b0, bold: true }), tb = rect(tt.width + 12, 20, 0x8a5a26, { r: 3 })
     tb.x = cx - tb.width / 2; tb.y = 92; tt.x = cx - tt.width / 2; tt.y = 93.5; col.addChild(tb, tt)
     col.addChild(new PIXI.Graphics().beginFill(0x1c120a).drawCircle(cx, ry, passed ? 6 : 4).endFill())
+    const tlv = (store.get('player')?.timeline || []).find(t => t.node === n && t.delta)
+    if (tlv) { const sg = new PIXI.Container(), g = rect(44, 20, 0xfff1e0, { r: 3, alpha: .85, line: [1.6, 0xb3261b] }), st = text(tlv.delta > 0 ? '晚一旬' : '早一旬', { size: 11, color: 0xb3261b, bold: true }); st.x = 22 - st.width / 2; st.y = 3; sg.addChild(g, st); sg.x = cx + 8; sg.y = 18; sg.rotation = -.12; col.addChild(sg) }   // 全郡合力挪动了这一节
     const mt = text(passed ? MAIN[n] : '未至', { size: 15, color: 0x1c120a, bold: true, align: 'center', lh: 19 }); mt.x = cx - mt.width / 2; mt.y = ry + 14; col.addChild(mt)
     if (ch) {
       const ht = text(`史书：${ch.hist}`, { size: 11, color: 0x4a3a28, wrap: CW - 12, align: 'center', lh: 14 }); ht.x = cx - ht.width / 2; ht.y = ry + 60; col.addChild(ht)
@@ -72,6 +74,8 @@ export function renderChronicle(host, w, h) {
 function detail(n, ch, cfg) {
   const I = cfg?.nodeIntro?.[n], node = cfg?.nodes?.find(x => x.id === n)
   const rows = [['史', I?.history || MAIN[n].replace('\n', '，'), 0x1c120a]]
+  const tlv = (store.get('player')?.timeline || []).find(t => t.node === n)
+  if (tlv) rows.push(['时', `${tlv.sense}${tlv.delta > 0 ? '晚来了一旬' : tlv.delta < 0 ? '早来了一旬' : '照史书的日子来'}。${tlv.why}。`, 0x6b4a22])
   if (ch) { rows.push(['事', `${ch.title}——史书上：${ch.hist}`, 0x3a2a1a]); rows.push(['你', ch.mine, 0xb3261b]); rows.push(['果', (ch.fruit?.length ? ch.fruit.join('\n') : ch.branch ? '支流改了，大势没有变。' : '你照着史书走了这一步。') + (ch.branch ? '\n大势没有变，这一节还是发生了；变的是你身边的人和事。' : ''), 0x6b4a22]) }
   card({ kind: '史书', title: node?.name || '', extra: rows.map(([k, v, c]) => para(`【${k}】${v}`, 300, { size: 13, color: c, lh: 20 })), buttons: [btn('合上', closeLayer, { main: true, h: 38 })] })
 }

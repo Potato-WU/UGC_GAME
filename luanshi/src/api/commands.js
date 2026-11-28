@@ -66,11 +66,17 @@ export const COMMANDS = {
   'council.overrule':  { kind: 'write', payload: '{ matterId, key }' },
   'power.respond':     { kind: 'write', payload: '{ intentId, key }' },   // 应对一个动向（局势与多方博弈.md）
   'demo.burn':         { kind: 'demo',  payload: '{}' },                    // 演示城破：烧掉两个里
+  'event.probe':       { kind: 'write', payload: '{ instanceId, idx }' },    // 事件场面：走近看人群里的一个人（或一处），每场面 3 次
+  'lord.confess':      { kind: 'write', payload: '{}' },                    // 积累期自首（军师对抗与告密）
+  'foe.spy':           { kind: 'write', payload: '{}' },                    // 侦知郡府军师的性子
+  'foe.sow':           { kind: 'write', payload: '{}' },                    // 反间
+  'foe.lure':          { kind: 'write', payload: '{}' },                    // 诱敌（郡兵正在路上时）
   'camp.choose':       { kind: 'write', payload: '{ side }' },              // 起事时选阵营：yellow 随太平道 / gov 向郡府告发
   'siege.start':       { kind: 'write', payload: '{ siteId, route }' },        // 攻坞：选进兵路线，进对方版图（战斗设计_攻入版图）
   'siege.finish':      { kind: 'write', payload: '{ orders }' },               // 交回布兵与用计的指令表，后端复算结算
   'siege.pledge':      { kind: 'write', payload: '{ goal }' },              // 开打前让将领立军令状：gate / cang / zhu
   'siege.abort':       { kind: 'write', payload: '{}' },
+  'demo.event':        { kind: 'demo',  payload: '{ cardId }' },             // 演示：直接发一张事件卡
   'demo.visit':        { kind: 'demo',  payload: '{ target? }' },               // 演示：城池画面切到别人的版图（坞堡），不带 target 切回
   'demo.clock':        { kind: 'demo',  payload: '{ xun } | { mode: "auto", untilXun }' },
 }

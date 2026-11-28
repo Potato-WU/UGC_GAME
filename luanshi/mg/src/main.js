@@ -14,6 +14,7 @@ import { openEvent, openAnomaly, openSect, openBattle, showNotice, rankNotice, o
 import { renderPage, refreshPage, setPageTab } from './ui/pages.js'
 import { reward } from './ui/common.js'
 import { openSiege } from './ui/siege.js'
+import { openScene } from './ui/scene.js'
 
 // 小游戏的画布、图片不是 DOM 元素：给 Pixi 换一个适配器
 if (isWx) {
@@ -64,16 +65,17 @@ function start() {
     onTab: name => showPage(name),
     onMap: () => world.isFar() ? world.focus(world.layout().camera.i, world.layout().camera.j, .55) : world.cityView(),
     onLord: () => openLord(), onRes: () => openDrawer(), onTime: () => store.meta.demo ? openTimeline() : showPage('史书'),   // 正式模式：时间条点开就是史书里的天下大势
-    onGauge: k => explainGauge(k), onSect: () => openSect(), onAdviser: () => showPage('军帐'),
+    onGauge: k => explainGauge(k), onCamp: () => showPage('郡图', '阵营'), onSect: () => openSect(), onAdviser: () => showPage('军帐'),
     onTodo: () => openEvent(store.get('events')?.pending?.[0]), onCouncil: () => showPage('军帐'),
     onLeave: async () => { await send('demo.visit', {}); showPage('城池') },
   })
   globalThis.__navH = hud.navH
+  world.setMiniY(hud.topH + 46)   // 小地图放在道坛下面
   pageHost = new PIXI.Container()
   stage.addChildAt(world.root, 0); stage.addChildAt(pageHost, 1); stage.addChildAt(hud.root, 2); stage.addChildAt(guideBox, 3)
   setupGuide(guideBox, n => hud.rectOf(n))
   globalThis.__mg = { app, stage, world, hud, store, showPage, send, find, closeAll, openPlot, enterSiege }   // 调试入口
-  globalThis.__enterSiege = enterSiege
+  globalThis.__enterSiege = enterSiege; globalThis.__enterScene = enterScene
   if (store.get('siege')) enterSiege()
   let acc = 0
   app.ticker.add(() => {
@@ -120,8 +122,17 @@ function enterSiege() {
   closeAll(); showPage('城池'); hud.root.visible = false; guideBox.visible = false
   siege = openSiege({ world, VW, VH, host: pageHost, onDone: () => { siege = null; hud.root.visible = true; showPage('城池'); world.cityView() } })
 }
+// 事件场面：事件在事发地点演出来（策划案补充/事件场面）
+let scene = null
+function enterScene(ev) {
+  if (scene || siege) return false
+  closeAll(); showPage('城池'); guideBox.visible = false
+  scene = openScene({ world, VW, VH, host: pageHost, ev, onDone: () => { scene = null; showPage('城池') } })
+  if (!scene) return false
+  hud.root.visible = false; return true
+}
 function showPage(name, tab) {
-  if (siege && name !== '城池') return
+  if ((siege || scene) && name !== '城池') return
   cur = name; hud.setTab(name); setPageTab(name, tab)
   guideBox.visible = name === '城池'   // 新手引导只在城池里出，不压其他页
   pageHost.removeChildren()
